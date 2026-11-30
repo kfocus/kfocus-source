@@ -316,6 +316,15 @@ _cm2CalcModelCodeFn () {
     other|*)          _code='other';;
   esac;
 
+  # Fixup m2g7 for 24.04 (backport from 26.04)
+  if [ "${_code}" = 'm2g6' ]; then
+    if [ -n "${_cm2LscpuExe}" ]; then
+      if [[ "$("${_cm2LscpuExe}"| grep -i 'model name')" =~ ' 290HX' ]]; then
+        _code='m2g7';
+      fi
+    fi
+  fi
+
   _cm2ModelCode="${_code}";
   [ -z "${_do_quiet:-}" ] && echo "${_cm2ModelCode}";
 }
@@ -842,6 +851,7 @@ _cm2ModelTable=(
   'ir14g2|ir1Xg2|Ir14 GEN 2|n|n'
   'ir14g1|ir14g1|Ir14 GEN 1|n|n'
   'zrg1|zrg1|Zr GEN 1|y|y'
+  'm2g7|m2g6|M2 GEN 7|y|y'
   'm2g6|m2g6|M2 GEN 6|y|y'
   'm2g5p|m2g5|M2 GEN 5|y|y'
   'm2g5|m2g5|M2 GEN 5|y|y'
@@ -881,6 +891,7 @@ _cm2HtmEndStr='</body></html>';
 _cm2HtmH3Str='<h3 style="color:#f7941d">FocusRx: ';
 # shellcheck disable=SC2089
 _cm2HtmPStr='<p style="margin-right:32px">';
+_cm2LscpuExe="$(command -v lscpu  || true)";
 _cm2LogExe="$(command -v logger || true)";
 _cm2LogLevelIdx=5;
 _cm2LogLevelName='notice';

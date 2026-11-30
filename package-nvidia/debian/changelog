@@ -1,3 +1,18 @@
+kfocus-nvidia (24.04.12~beta1) noble; urgency=medium
+
+  * kfocus-nvidia-edge.postinst: Disable nvidia-powerd
+    until BIOS support (#6953, 6970)
+    * BETA NOTE: Check syslog before upgrade to see if there are powerd errors
+    * BETA NOTE: Stress test with powerd on and see if dynamic power can be
+      triggered using nvidia-smi as a monitor
+  * kfocus-nvidia-pinning-edge.postinst: NC comment updates (#6970)
+  * kfocus-nvidia-pinning-edge.in: (#6953, 6970)
+    * Pin packages to CUDA 13.x
+    * Keep beta repo pinning even in release packages
+  * kfocus-nvidia-pinning.in: NC comment updates (#6970)
+
+ -- Michael S. Mikowski <support@kfocus.org>  Wed, 30 Nov 2026 13:45:07 -0400
+
 kfocus-nvidia (24.04.11) noble; urgency=medium
 
   * kfocus-nvidia-pinning-edge: NC, update comments for guidance (#6936)

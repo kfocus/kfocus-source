@@ -16,6 +16,8 @@ _cm2SucStrFn  () { _cm2EchoFn "ok  : ${*}"; }
 _cm2SetMsgFn "Refresh package list"
 if apt-get update; then _cm2SucFn; else _cm2WarnFn; fi
 
+# The prior installed version is provided by $2, so this should occur
+#   only once.
 if [ "${1:-}" = 'configure' ]; then
   if ! dpkg --compare-versions "${2:-}" ge '24.04.10'; then
     # A Linux kernel upgrade will have removed the older NVIDIA drivers. Tell
