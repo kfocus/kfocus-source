@@ -1,3 +1,10 @@
+kfocus-apt-source (26.04.4~beta4) resolute; urgency=medium
+
+  * sources.list.d/mozilla-firefox.list: Add arch=amd64 to stop spurious apt
+    warnings about missing i386 architecture (#6776)
+
+ -- Michael S. Mikowski <support@kfocus.org>  Fri, 27 Nov 2026 18:46:53 -0500
+
 kfocus-apt-source (26.04.4~beta3) resolute; urgency=medium
 
   * postinst: Run 'apt update' during configuration (#6776)
