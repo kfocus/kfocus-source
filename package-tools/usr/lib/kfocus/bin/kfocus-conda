@@ -175,7 +175,8 @@ _installEnvFn () {
     _conda_oldstyle_vers _conda_installed_vers _conda_expect_dir \
     _conda_expect01_exe _conda_expect02_exe _conda_install_file \
     _conda_repo_url _conda_sha256sum _is_new_conda _chk_str \
-    _conda_pkg_url __conda_setup;
+    _conda_pkg_url __conda_setup _extra_lib_str _activate_dir _env_vars_file \
+    _msg;
 
   ## Begin Install GPU Libs
   _cm2SetMsgFn 'Check GPU and install libs if needed';

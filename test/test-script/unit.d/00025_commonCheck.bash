@@ -106,7 +106,7 @@ _echoFormatFn   () { printf '  %-4.4s : %-14.14s %-2.2s %-14.14s ' "$@"; }
 #
 #   0s_A _cm2AssignExeVarsFn     : Assign exe vars to qualified, tested paths
 #   0t_  _cm2StripTagsFn         : Remove HTML tags from string
-#   0t1_ _cm2SetIsTtyFn          : Override and set _cm2IsTtty for tests
+#   0t1_ _cm2SetIsTtyFn          : Override and set _cm2IsTty for tests
 #   0v_A _cm2PromptUserFn        : Prompt user through GUI or term as available
 #   0w_  _cm2EscapeRxCharsFn     : Escape regex chars for use in grep -E '...'
 #   0x_A _cm2TestVersFn          : Compare version strings w/dots or dashes
@@ -592,7 +592,7 @@ _audit_cm2ChkPkgFn () {
 #   If <required> = 'optional', the value is '', and the return value
 #     is not affected.
 #
-# Example   : declare _lscpiExe _printfExe;
+# Example   : declare _lspciExe _printfExe;
 #           : _cm2AssignExeVarsFn '_lspciExe|lspci' '_printfExe|printf';
 # Arguments : One delimited string per variable
 # Globals   : Package symbols _cm2WarnStrFn
