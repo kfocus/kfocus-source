@@ -2217,11 +2217,14 @@ _btrfsMaintainPublicFn () {
   _checkBtrfsStatusSetUpFn || _logExitFn 'warn' '1' \
     'BTRFS status prevents BTRFS maintenance!';
 
-  _logWrapFn 'notice' "BTRFS maintenance started.";
+  _logWrapFn 'notice' 'BTRFS maintenance started.';
 
   if [ "${_trigger_type_str}" = 'manual' ]; then
     _resetMaintainTimerFn;
   fi
+  ## TODO 2026-12-01 arraybolt3 HOT : Move the _logWrapFn call into the `if`
+  #   block above, then add an `else` block that `_logWrapFn 'notice'
+  #   'Routine BTRFS maintenance started'.
 
   _balanceMainFn 'n'       || _logExitFn 'alert' '2' \
     'Issues encountered balancing main filesystem!';

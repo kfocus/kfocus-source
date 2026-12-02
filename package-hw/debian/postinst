@@ -94,6 +94,7 @@ _setInitramfsGfxModulesFn () {
     _cmXToggleFileStr "${_toggle_key}" "${_initramfsModFile}" "${_mod_key}";
   done
 }
+## . END _setInitramfsGfxModulesFn }
 
 ## BEGIN _supplementXdgConfigsFn {
 # Purpose: Set UX defaults in XDG_CONFIG_DIR kfocus/kf5-settings
@@ -687,7 +688,10 @@ _setupSymlinkTableFn () {
       continue;
     fi
 
+    # Initialize loop variables
+    _msg='';
     _do_rm_link='y';
+
     # Backup target if (a) directed, and ...
     if [ "${_link_list[2]:-}" = 'y' ]; then
       # ... (b) the target is a file and the source exists, and ...
@@ -907,7 +911,6 @@ _configCodeDir='/var/lib/kfocus';
 _dmiName='';
 # This list is limited to i915 at present because other things might set this
 # such as nvidia or intel graphics drivers. The 'xe' driver may become important.
-# TODO: Check to confirm per model.
 _initramfsGfxModuleList=( 'i915' );
 _initramfsModFile='/etc/initramfs-tools/modules';
 _kf5SettingsDir='/usr/share/kfocus/kf5-settings';

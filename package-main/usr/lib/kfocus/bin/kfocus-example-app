@@ -128,11 +128,9 @@ _mainFn () {
   # Example: match spaces or boundaries using sed
   _test_str='thunderbird-locale-en gimp-help-en-gb thunderbird-locale-en-gb hunspell-en-au hunspell-en-ca hunspell-en-gb hunspell-en-za hyphen-en-gb hyphen-en-us libreoffice-help-en-gb libreoffice-help-en-us libreoffice-l10n-en-gb libreoffice-l10n-en-za mythes-en-au mythes-en-us thunderbird-locale-en-us'
   _out_str="$(sed -E 's?(^| )thunderbird([^ ]*|$)??g' <<< "${_test_str}")";
-  # echo "Thunderbird free? ${_out_str}";
+  echo "Thunderbird free? ${_out_str}";
 
   # Example: Use a custom library
-  # TODO 2026-10-07: Forward port from noble `kfocus-strict-dialog`
-  #   to replace pyqt-dialog.py!
   #
   #   We found using the <span> color method to highlight para bullets work
   #   the best across light and dark themes and also matches our technique
@@ -155,11 +153,11 @@ href="https://kfocus.org/wf/apps.html">Curated Apps</a>.</p>${_cm2HtmEndStr}
 EOT
   )";
 
-  _cmd_list=( "${_libDir}/pyqt-dialog.py" );
-  _cmd_list+=( "--window-title='Critical VirtualBox Upgrade'" );
-  _cmd_list+=( '--checkbox-label="I am ready to continue"' );
-  _cmd_list+=( "--message-html='${_msg}'" );
-  _cmd_list+=( "--cancel-label='No Thanks'" "--ok-label='Install Now'" );
+  _cmd_list=( "${_binDir}/kfocus-strict-dialog" );
+  _cmd_list+=( "--title=Critical VirtualBox Upgrade" );
+  _cmd_list+=( '--confirm-check-label=I am ready to continue' );
+  _cmd_list+=( "--warningyesno=${_msg}" );
+  _cmd_list+=( "--no-label=No Thanks" "--yes-label=Install Now" );
 
   if "${_cmd_list[@]}"; then
     echo "The user clicked OK";
@@ -171,7 +169,7 @@ EOT
 
 ## BEGIN Declare and assign global vars {
 # <= Declare all package variables
-declare _userId _binName _binDir _baseName _baseDir _libDir;
+declare _userId _binName _binDir _baseName _baseDir _topDir _libDir;
 
 # <= Set values that will load for tests
 _userId="$(id -u)";
@@ -186,7 +184,9 @@ if [[ "${BASH_SOURCE[0]}" == "${0}" ]]; then
   _binName="$(  readlink -f "$0"       )" || exit 101;
   _binDir="$(   dirname  "${_binName}" )" || exit 101;
   _baseDir="$(  dirname  "${_binDir}"  )" || exit 101;
+  _topDir="$(   dirname  "${_baseDir}" )" || exit 101;
   _baseName="$( basename "${_binName}" )" || exit 101;
+  export PYTHONPATH="${_topDir}/python3${PYTHONPATH:+:${PYTHONPATH}}"
 
   # Import libs and assign more global vars
   _libDir="${_baseDir}/lib";

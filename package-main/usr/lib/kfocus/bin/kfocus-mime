@@ -725,6 +725,8 @@ _echoInstallPromptMsgFn () {
 _installPkgFn () {
   declare _app_id _pkg_list_str _pkg_list;
   _app_id="${1:-}";
+
+  # Extract the package list from the app lookup table above
   _pkg_list_str="$(IFS=$'\n'; grep -E "^${_app_id}\|" \
     <<< "${_exeLookupList[*]}" | cut -d'|' -f4)";
   IFS=',' read -r -a _pkg_list <<< "${_pkg_list_str}";
@@ -1146,7 +1148,7 @@ EOT
 #
 _runAppFn () {
   declare _arg1_str _arg2_str _arg_app_id _do_report        \
-    _prompt_msg _pkg_list_str _line_str _bit_list _app_id       \
+    _prompt_msg _pkg_list_str _line_str _bit_list _app_id   \
     _full_cmd_str _sniff_str _descr _cmd_str _do_handler    \
     _arg_list _report_str _sniff_exe _app_exe               \
     _install_prompt_msg  _ans_str _exit_str _idx _reentrant_cmd_list;

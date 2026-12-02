@@ -164,9 +164,9 @@ _runTestFn () {
   _cm2EchoFn '\n\n=====================================';
   read -r -p 'Did launching backintime block? [y/N] ' _reply 2>"${_tty_file}";
   if [[ "${_reply:-n}" =~ ^[Yy] ]]; then
-    _cm2EchoFn 'ok  : User reports -kf does block backintime launch'
+    _cm2EchoFn 'ok  : User reports -kf does block backintime launch';
   else
-    _cm2EchoFn 'fail: User reports -kf does NOT block backintime launch'
+    _cm2EchoFn 'fail: User reports -kf does NOT block backintime launch';
     _return_int=1;
   fi
 
