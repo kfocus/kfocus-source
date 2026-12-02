@@ -1,23 +1,12 @@
-kfocus-hw (26.04.6~beta3) resolute; urgency=medium
+kfocus-hw (26.04.6) resolute; urgency=medium
 
-  * posinst: initramfs-tools/modules: Enable i915 module for for models that
+  * postinst: initramfs-tools/modules: Enable i915 module for for models that
     need it to show undistorted boot splash: nxg1-3, irX1-3 (#6410)
-
- -- Michael S. Mikowski <support@kfocus.org>  Mon, 23 Nov 2026 16:06:40 -0500
-
-kfocus-hw (26.04.6~beta2) resolute; urgency=medium
-
-  * postinst: Add i915 graphics drivers to initramfs for NX models (#6410)
-
- -- Aaron Rainbolt <arainbolt@kfocus.org>  Tue, 17 Nov 2026 17:47:16 -0600
-
-kfocus-hw (26.04.6~beta1) resolute; urgency=medium
-
-  * debian/posinst: Add _setInitramfsGfxModulesFn to toggle
+  * debian/postinst: Add _setInitramfsGfxModulesFn to toggle modules in
     /etc/initramfs-tools/modules (#6034)
-  * debian/posinst: Add directive to run functions with symlinks (#6034)
+  * debian/postinst: Add directive to run functions with symlinks (#6034)
 
- -- Michael S. Mikowski <support@kfocus.org>  Fri, 13 Nov 2026 20:21:42 -0500
+ -- Aaron Rainbolt <arainbolt@kfocus.org>  Wed, 02 Dec 2026 12:46:36 -0600
 
 kfocus-hw (26.04.5) resolute; urgency=medium
 

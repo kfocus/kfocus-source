@@ -1,98 +1,53 @@
-kfocus-main (26.04.13~beta9) resolute; urgency=medium
-
-  * kfocus-mime: Improve UX (#6776)
-
- -- Aaron Rainbolt <arainbolt@kfocus.org>  Mon, 23 Nov 2026 15:58:04 -0600
-
-kfocus-main (26.04.13~beta8) resolute; urgency=medium
-
-  * kfocus-focus: Remove redundant 'FocusRx' from end title (#6999)
-  * kfocus-mime: # Replace LibreOffice 'cmd_str|sniff_str' with
-    official apps (#6776)
-  * kfocus-reset-effects: Bump ir14g3 powerprofie to 'performance' on AC
-    (#6034)
-  * common.2.source: Apply naming convention to '_cm2SudoEnvFn'
-
- -- Michael S. Mikowski <support@kfocus.org>  Wed, 18 Nov 2026 19:43:22 -0500
-
-kfocus-main (26.04.13~beta7) resolute; urgency=medium
-
-  * kfocus-vbox: Add wrapper executable and symlink (#6952)
-  * kfocus-extra: Don't attempt to install the VirtualBox extension pack
-    (#6952)
-  * kfocus-mime: Don't advertise the VirtualBox extension pack (#6952)
-  * kfocus-mime: Use kfocus-vbox wrapper to find and call VirtualBox (#6952)
-  * kfocus-web-launcher: NC comment
-
- -- Aaron Rainbolt <arainbolt@kfocus.org>  Mon, 16 Nov 2026 16:19:15 -0600
-
-kfocus-main (26.04.13~beta6) resolute; urgency=medium
+kfocus-main (26.04.13) resolute; urgency=medium
 
   * common.2.source: Add extra dmi ID for ir14g3 (#6034)
-
- -- Michael S. Mikowski <support@kfocus.org>  Fri, 13 Nov 2026 20:37:44 -0500
-
-kfocus-main (26.04.13~beta5) resolute; urgency=medium
-
-  * kfocus-mime: Improve installation routine when packages are present in
-    repos (#6999)
+  * common.2.source: Add "sudo -E" emulation function (#6893)
   * common.2.source: Allow checking the installation status and availability
     of multiple packages at once (#6999)
-  * kfocus-focusrx, kfocus-focusrx-set: Improve kernel upgrade assistance
-    routines (#6999)
+  * control: Add kfocus-vbox metapackage (#6952)
   * debian/control: Add kubuntu-contribute to kfocus-meta recommends (#6942)
-
- -- Aaron Rainbolt <arainbolt@kfocus.org>  Fri, 13 Nov 2026 12:55:40 -0600
-
-kfocus-main (26.04.13~beta4) resolute; urgency=medium
-
-  * kubuntu-driver-manager: Improve wording and UX (#6452)
-  * kfocus-strict-dialog:
-    - Allow setting text width (#6452)
-    - Allow setting default button for yes/no dialogs (#6452)
+  * kfocus-extra: Don't attempt to install the VirtualBox extension pack
+    (#6952)
+  * kfocus-focusrx: Detect if kfocus-vbox should be installed and offer it to
+    the user (#6952)
   * kfocus-focusrx, kfocus-focusrx-set: Assist with installation of newer
     kernel on systems with older VirtualBox and/or evdi-dkms installed (#6999)
-
- -- Aaron Rainbolt <arainbolt@kfocus.org>  Tue, 10 Nov 2026 18:20:50 -0600
-
-kfocus-main (26.04.13~beta3) resolute; urgency=medium
-
-  * org.kfocus.pkexec.kfocus-vbox-install.policy: Fix ID field
-  * org.kfocus.pkexec.evdi-install.policy: Add Polkit config to make EVDI
-    installation prompt pretty (#6988)
-
- -- Aaron Rainbolt <arainbolt@kfocus.org>  Fri, 06 Nov 2026 11:51:26 -0600
-
-kfocus-main (26.04.13~beta2) resolute; urgency=medium
-
-  * kubuntu-driver-manager: Add wrapper to discourage incorrect use (#6452)
-  * kfocus-strict-dialog: Add more capable KDialog alternative (#6933)
-  * control: Add kfocus-vbox metapackage (#6952)
-  * kfocus-pkg-installer: Add wrapper for installing packages with pkexec
-    (#6952)
-  * kfocus-focusrx:
-    - Detect if kfocus-vbox should be installed and offer it to the user
-      (#6952)
-    - Detect if evdi should be installed and offer it to the user (#6988)
-  * kfocus-mime: Use Synaptics' evdi package instead of Ubuntu's evdi-dkms
-    package (#6988)
-
- -- Aaron Rainbolt <arainbolt@kfocus.org>  Thu, 05 Nov 2026 17:30:23 -0600
-
-kfocus-main (26.04.13~beta1) resolute; urgency=medium
-
-  * common.2.source: Don't rely on sudo's env injection in sudo -E emulation
-    (#6893)
-  * Forward-port kfocus-strict-dialog from Noble (#6933)
   * kfocus-focusrx: Re-enable Multi-Disk Configuration Tool autostart in OEM
     mode (#6893)
+  * kfocus-focusrx: Remove redundant 'FocusRx' from end title (#6999)
+  * kfocus-focusrx-system: Adjust BTRFS maintenance call to properly flag
+    automatic maintenance (#6865)
+  * kfocus-mime: Don't advertise the VirtualBox extension pack (#6952)
+  * kfocus-mime: Fix unclear error message when attempting to install a
+    curated app while a Polkit prompt is displayed (#6776)
+  * kfocus-mime: Improve installation routine when packages are present in
+    repos (#6999)
   * kfocus-mime: Improve messaging for the kubectl Curated App redirect
     (#6944)
-  * common.2.source: Add "sudo -E" emulation function (#6893)
-  * Reset cleanup timer when a manual quick or deep clean is performed (#6865)
-  * kfocue-mime: Restore Azure Curated App (#6716)
+  * kfocus-mime: Replace LibreOffice 'cmd_str|sniff_str' with official apps
+    (#6776)
+  * kfocus-mime: Restore Azure Curated App (#6716)
+  * kfocus-mime: Split the displayed repo line across multiple lines (#6776)
+  * kfocus-mime: Use kfocus-vbox wrapper to find and call VirtualBox (#6952)
+  * kfocus-mime: Use the Synaptics evdi package instead of Ubuntu's evdi-dkms
+    package (#6988)
+  * kfocus-pkg-installer: Add wrapper for installing packages with pkexec
+    (#6952)
+  * kfocus-reset-effects: Bump ir14g3 powerprofie to 'performance' on AC
+    (#6034)
+  * kfocus-strict-dialog: Add more capable KDialog alternative (#6933)
+  * kfocus-vbox: Add wrapper executable and symlink (#6952)
+  * kfocus-web-launcher: NC comment
+  * kubuntu-driver-manager: Add wrapper to discourage incorrect use (#6452)
+  * org.kfocus.pkexec.evdi-install.policy: Add Polkit config to make EVDI
+    installation prompt pretty (#6988)
+  * org.kfocus.pkexec.kfocus-vbox-install.policy: Add Polkit config to make
+    kfocus-vbox installation prompt pretty (#6988)
+  * Adjust kfocus-rollback cleanup calls to signal manual vs. automatic
+    cleanup, notably manual cleanup resets the BTRFS automatic cleanup timer
+    (#6865)
 
- -- Aaron Rainbolt <arainbolt@kfocus.org>  Thu, 29 Oct 2026 09:31:33 -0500
+ -- Aaron Rainbolt <arainbolt@kfocus.org>  Wed, 02 Dec 2026 12:49:26 -0600
 
 kfocus-main (26.04.12) resolute; urgency=medium
 

@@ -1,16 +1,12 @@
-kfocus-rollback (26.04.4~beta2) resolute; urgency=medium
+kfocus-rollback (26.04.4) resolute; urgency=medium
 
-  * kfocus-btrfs-watcher.c: NC comment update
+  * Move BTRFS cleanup scheduling into the kfocus-btrfs-watcher process
+    (#6865)
+  * Adjust kfocus-rollback cleanup calls to signal manual vs. automatic
+    cleanup, notably manual cleanup resets the BTRFS automatic cleanup timer
+    (#6865)
 
- -- Michael S. Mikowski <support@kfocus.org>  Wed, 18 Nov 2026 19:45:18 -0500
-
-kfocus-rollback (26.04.4~beta1) resolute; urgency=medium
-
-  * kfocus-btrfs-watcher: Move BTRFS cleanup scheduling into the watcher
-    process (#6865)
-  * Reset cleanup timer when a manual quick or deep clean is performed (#6865)
-
- -- Aaron Rainbolt <arainbolt@kfocus.org>  Thu, 17 Sep 2026 15:33:03 -0500
+ -- Aaron Rainbolt <arainbolt@kfocus.org>  Wed, 02 Dec 2026 13:26:15 -0600
 
 kfocus-rollback (26.04.3) resolute; urgency=medium
 

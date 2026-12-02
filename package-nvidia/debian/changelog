@@ -1,21 +1,10 @@
-kfocus-nvidia (26.04.3~beta3) resolute; urgency=medium
+kfocus-nvidia (26.04.3) resolute; urgency=medium
 
-  * kfocus-pinning, kfocus-pinning-edge: Pin packages to CUDA 13.x
+  * debian/rules: Keep beta repo pinning even in release packages (#6953)
+  * kfocus-nvidia-pinning, kfocus-nvidia-pinning-edge: Update CUDA, cuDNN,
+    TensorRT, and NVIDIA driver pinning, in concert with kfocus-conda (#6936)
 
- -- Michael S. Mikowski <support@kfocus.org>  Sat, 21 Nov 2026 12:44:44 -0500
-
-kfocus-nvidia (26.04.3~beta2) resolute; urgency=medium
-
-  * Keep beta repo pinning even in release packages (#6953)
-
- -- Aaron Rainbolt <arainbolt@kfocus.org>  Mon, 16 Nov 2026 16:25:53 -0600
-
-kfocus-nvidia (26.04.3~beta1) resolute; urgency=medium
-
-  * kfocus-nvidia-pinning.in, kfocus-nvidia-pinning-edge.in: Update CUDA,
-    cuDNN, and TensorRT pinning (#6936)
-
- -- Aaron Rainbolt <arainbolt@kfocus.org>  Mon, 19 Oct 2026 14:41:44 -0500
+ -- Aaron Rainbolt <arainbolt@kfocus.org>  Wed, 02 Dec 2026 13:14:54 -0600
 
 kfocus-nvidia (26.04.2) resolute; urgency=medium
 

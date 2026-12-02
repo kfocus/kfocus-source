@@ -1,34 +1,18 @@
-kfocus-apt-source (26.04.4~beta4) resolute; urgency=medium
-
-  * sources.list.d/mozilla-firefox.list: Add arch=amd64 to stop spurious apt
-    warnings about missing i386 architecture (#6776)
-
- -- Michael S. Mikowski <support@kfocus.org>  Fri, 27 Nov 2026 18:46:53 -0500
-
-kfocus-apt-source (26.04.4~beta3) resolute; urgency=medium
+kfocus-apt-source (26.04.4) resolute; urgency=medium
 
   * postinst: Run 'apt update' during configuration (#6776)
-
- -- Aaron Rainbolt <arainbolt@kfocus.org>  Mon, 23 Nov 2026 15:57:44 -0600
-
-kfocus-apt-source (26.04.4~beta2) resolute; urgency=medium
-
   * Add Oracle's VirtualBox repo (#6952)
-  * kfocus-package-pin:
-    - Blacklist installation of Ubuntu's outdated VirtualBox packages (#6952)
-    - Blacklist installation of Ubuntu's outdated evdi-dkms package (#6988)
-
- -- Aaron Rainbolt <arainbolt@kfocus.org>  Thu, 05 Nov 2026 17:24:49 -0600
-
-kfocus-apt-source (26.04.4~beta1) resolute; urgency=medium
-
+  * kfocus-package-pin: Blacklist installation of Ubuntu's outdated VirtualBox
+    packages (#6952)
+  * kfocus-package-pin: Blacklist installation of Ubuntu's outdated evdi-dkms
+    package (#6988)
   * kfocus-package-pin: Blacklist nvidia-cuda-* and nvidia-cudnn packages from
     Debian (#6936)
   * kfocus-package-pin: Fix wslu pin (#6936)
   * nvidia-cuda.list: Update to 26.04 repo (#6936)
   * nv-cuda.asc: Update to 26.04 key (#6936)
 
- -- Aaron Rainbolt <arainbolt@kfocus.org>  Mon, 19 Oct 2026 14:26:52 -0500
+ -- Aaron Rainbolt <arainbolt@kfocus.org>  Wed, 02 Dec 2026 12:39:21 -0600
 
 kfocus-apt-source (26.04.3) resolute; urgency=medium
 

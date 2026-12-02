@@ -1,27 +1,14 @@
-kfocus-tools (26.04.7~beta4) resolute; urgency=medium
+kfocus-tools (26.04.7) resolute; urgency=medium
 
-  * kfocus-conda: Make some variables local to the function using them (#6953)
+  * control: Remove kfocus-eth-yt6801 from kfocus-tools-ir1xg3 as this is now
+    built in to the kernel (#6034)
+  * kfocus-conda: Update TensorFlow 2.21.0+ to recognize GPU, cache (#6953)
+  * kfocus-conda: Offer CUDA, cuDNN, and TensorRT separately (#6953)
+  * kfocus-conda: Install the full version of TensorRT (#6953)
+  * kfocus-conda: Remove deprecated TensorFlow AI benchmark routines (#6953)
+  * kfocus-conda: Add warning to not install Debian CUDA packages (#6953)
 
- -- Aaron Rainbolt <arainbolt@kfocus.org>  Mon, 30 Nov 2026 15:45:49 -0600
-
-kfocus-tools (26.04.7~beta3) resolute; urgency=medium
-
-  * kfocus-conda: Update TensorFlow for 2.21.0 to recognize GPU, cache (#6953)
-
- -- Michael S. Mikowski <support@kfocus.org>  Sat, 21 Nov 2026 12:46:36 -0500
-
-kfocus-tools (26.04.7~beta2) resolute; urgency=medium
-
-  * control: Remove kfocus-eth-yt6801 from kfocus-tools-ir1xg3 as this is
-    now built in to the kernel (#6034)
-
- -- Michael S. Mikowski <support@kfocus.org>  Fri, 13 Nov 2026 20:39:08 -0500
-
-kfocus-tools (26.04.7~beta1) resolute; urgency=medium
-
-  * kfocus-conda: Forward-port improvements from Noble (#6936)
-
- -- Aaron Rainbolt <arainbolt@kfocus.org>  Mon, 19 Oct 2026 14:51:17 -0500
+ -- Aaron Rainbolt <arainbolt@kfocus.org>  Wed, 02 Dec 2026 13:41:43 -0600
 
 kfocus-tools (26.04.6) resolute; urgency=medium
 
