@@ -461,16 +461,15 @@ _setKeyCodesFn () {
 ## BEGIN _fixupKernelFn {
 _fixupKernelFn () {
   declare _conflict_pkg_list _conflict_pkg_str _pkg_name_list \
-    _purge_info_str _core_kernel_metapkg _pkg_name \
-    _rm_pkg_list _do_reinstall_displaylink _inst_rslt_str;
+    _purge_info_str _core_kernel_metapkg _pkg_name _rm_pkg_list \
+    _inst_rslt_str;
 
   # pkg_list|do_make_migrate_flag
   _conflict_pkg_list=(
     'virtualbox,virtualbox-source,virtualbox-dkms,virtualbox-ext-pack'
     'displaylink-driver,evdi-dkms'
   );
-  _core_kernel_metapkg='linux-kfocus-26.04-kfocus'
-  _do_reinstall_displaylink='n';
+  _core_kernel_metapkg='linux-kfocus-26.04-kfocus';
 
   for _conflict_pkg_str in "${_conflict_pkg_list[@]}"; do
     IFS=',' read -r -a _pkg_name_list <<< "${_conflict_pkg_str}";
@@ -490,21 +489,28 @@ _fixupKernelFn () {
     fi
 
     if [ "${_rm_pkg_list[0]}" = 'displaylink-driver' ]; then
-      _do_reinstall_displaylink='y';
+      touch "${_doReinstallDisplaylinkFile}" || true
+    elif [ "${_rm_pkg_list[0]}" = 'virtualbox' ]; then
+      touch "${_doReinstallVboxFile}" || true
     fi
   done
 
-  if ! _inst_rslt_str="$(_cm2SmartInstallPkgsFn \
-    "${_core_kernel_metapkg}" 2>&1)"; then
-    echo "${_inst_rslt_str}";
-    return 1;
-  fi
-
-  if [ "${_do_reinstall_displaylink}" = 'y' ]; then
+  # Reinstall DisplayLink driver if purged above.
+  # _doReinstallVboxFile is handled by the frontend.
+  #
+  if [ -f "${_doReinstallDisplaylinkFile}" ]; then
     if ! _inst_rslt_str="$("${_mimeExe}" -i 'displaylink-driver')"; then
       echo "${_inst_rslt_str}";
       return 1;
     fi
+    rm -f "${_doReinstallDisplaylinkFile}";
+  fi
+
+  # Install newer kernel
+  if ! _inst_rslt_str="$(_cm2SmartInstallPkgsFn \
+    "${_core_kernel_metapkg}" 2>&1)"; then
+    echo "${_inst_rslt_str}";
+    return 1;
   fi
 
   return 0;
@@ -516,19 +522,20 @@ _mainFn () {
   declare _arg_str _report_str;
   _arg_str="${1:-}";
   case "${_arg_str}" in
-    'chk-bios'        ) _chkBiosUpdateFn;;
-    'chk-hw-config'   ) shift; _chkHwConfigFn "${@}";;
-    'fix-hw-config'   ) shift;
+    'chk-bios'            ) _chkBiosUpdateFn;;
+    'chk-hw-config'       ) shift; _chkHwConfigFn "${@}";;
+    'fix-hw-config'       ) shift;
       if ! _report_str="$(_fixHwConfigFn "${@}")"; then
         # Echo stdout for UI display
         echo "${_report_str:-Undeclared error}";
         exit 1;
        fi
        ;;
-    'prep-snapshot'   ) _prepareSnapshotFn;;
-    'clear-restore'   ) _clearRestoreFn;;
-    'set-keycodes'    ) _setKeyCodesFn;;
-    'fixup-kernel'    ) _fixupKernelFn || exit 1;;
+    'prep-snapshot'       ) _prepareSnapshotFn;;
+    'clear-restore'       ) _clearRestoreFn;;
+    'set-keycodes'        ) _setKeyCodesFn;;
+    'fixup-kernel'        ) _fixupKernelFn || exit 1;;
+    'clear-vbox-drop-file') rm -f "${_doReinstallVboxFile}";;
     *) _cm2WarnStrFn "Unrecognized directive |${_arg_str}|";;
   esac
 }
@@ -543,6 +550,8 @@ _varLibDir='/var/lib/kfocus';
 _hwConfigCodeFile="${_varLibDir}/hw_config_code";
 _hwModelCodeFile="${_varLibDir}/hw_model_code";
 _reconfigForceFile="${_varLibDir}/hw_reconfig_force";
+_doReinstallDisplaylinkFile="${_varLibDir}/do-reinstall-displaylink";
+_doReinstallVboxFile="${_varLibDir}/do-reinstall-vbox";
 ## . END Declare global variables }
 
 ## BEGIN Run main if the script is not sourced {

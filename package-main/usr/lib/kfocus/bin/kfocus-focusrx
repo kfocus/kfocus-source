@@ -329,7 +329,7 @@ _chkVirtualBoxFn () {
   declare _vbox_vm_path _kfocus_vbox_pkg _ubuntu_vbox_pkg_list \
     _oracle_vbox_pkg_list _nag_key _title _nag_msg _should_offer_vbox \
     _ubuntu_vbox_pkg _oracle_vbox_pkg _prompt_msg _dialog_ret _inst_rslt_str \
-    _func_successful _using_oracle_vbox;
+    _func_successful _using_oracle_vbox _do_reinstall_vbox_file;
 
   _vbox_vm_path="${HOME}/VirtualBox VMs";
   _kfocus_vbox_pkg='kfocus-vbox';
@@ -355,6 +355,7 @@ _chkVirtualBoxFn () {
   _should_offer_vbox='n';
   _func_successful='y';
   _using_oracle_vbox='n';
+  _do_reinstall_vbox_file="${_varLibDir}/do-reinstall-vbox";
 
   _title='Install KFocus VirtualBox Package';
   _cm2SetMsgFn "${_title}";
@@ -363,6 +364,7 @@ _chkVirtualBoxFn () {
   if _cm2ChkInstalledPkgFn "${_kfocus_vbox_pkg}"; then
     _cm2SucStrFn 'kfocus-vbox already installed.';
     _cm2SucFn;
+    "${_pkexecExe}" "${_focusRxSetExe}" 'clear-vbox-drop-file';
     _testNagCountFn 'fill' "${_nag_key}" '1';
     return;
   fi
@@ -391,7 +393,7 @@ _chkVirtualBoxFn () {
   fi
 
   if [ "${_should_offer_vbox}" = 'n' ]; then
-    if [ -d "${_vbox_vm_path}" ]; then
+    if [ -d "${_vbox_vm_path}" ] || [ -f "${_do_reinstall_vbox_file}" ]; then
       _should_offer_vbox='y';
     fi
   fi
@@ -464,6 +466,7 @@ ${_cm2HtmEndStr}
 EOF
         )";
         _cm2PromptUserFn "${_prompt_msg}" "${_win_title}";
+        "${_pkexecExe}" "${_focusRxSetExe}" 'clear-vbox-drop-file';
         _testNagCountFn 'fill' "${_nag_key}" 1;
       else
         _cm2WarnStrFn 'kfocus-vbox installation failed';
@@ -484,6 +487,7 @@ EOF
       fi
     elif [ "${_dialog_ret}" = '1' ]; then
       _cm2SucStrFn 'kfocus-vbox installation skipped on user request';
+      "${_pkexecExe}" "${_focusRxSetExe}" 'clear-vbox-drop-file';
       _testNagCountFn 'fill' "${_nag_key}" 1;
     else
       _cm2WarnStrFn 'kfocus-vbox install prompt closed improperly!';
@@ -745,9 +749,13 @@ _fixupKernelFn () {
 ${_cm2HtmBeginStr}
 ${_cm2HtmH3Str}Kernel Upgrade Failed</h3>
 
-${_cm2HtmPStr}A kernel upgrade could not be installed! Details:</p>
+${_cm2HtmPStr}A kernel upgrade could not be installed! This may be a <br>
+temporary issue. For example, the repository servers may <br>
+currently be unavailable. Details:</p>
 
 <pre>${_fixup_rslt_str}</pre>
+
+${_cm2HtmPStr}Please log out and log back in to try again.</p>
 ${_cm2HtmEndStr}
 EOF
     )";
@@ -1454,7 +1462,7 @@ declare _parentCmdStr _lookupList \
   _focusRxSetExe _focusRxVersExe _btoolExe _firstrunExe \
   _fixIbusExe _kcleanExe _resetEffectsExe _rollbackBackendExe \
   _rollbackSetExe _chainHelperLaunchExe _sysVersStr _iconStr _kdiagStrictExe \
-  _kfocusInstPkgExe;
+  _kfocusInstPkgExe _pkexecExe;
 
 _iconStr='kfocus-bug-rx';
 _parentCmdStr="$(ps -o comm= "$PPID")";
@@ -1464,7 +1472,8 @@ _parentCmdStr="$(ps -o comm= "$PPID")";
 # these servers directly.
 _lookupList=( 'example.com' 'cloudflare.com' 'fastly.com' 'akamai.com' );
 _maxNagCount=6;
-_restoreCompleteFile='/var/lib/kfocus/rollback_restore_complete';
+_varLibDir='/var/lib/kfocus';
+_restoreCompleteFile="${_varLibDir}/rollback_restore_complete";
 ## . END Declare and assign global vars }
 
 ## BEGIN Run main if the script is not sourced {
@@ -1496,6 +1505,7 @@ if [[ "${BASH_SOURCE[0]}" == "${0}" ]]; then
     "_kdiagStrictExe|${_binDir}/kfocus-strict-dialog"
     "_kfocusInstPkgExe|${_binDir}/kfocus-pkg-installer"
     "_nvSettingsExe|nvidia-settings||optional"
+    "_pkexecExe|pkexec"
     "_primeSelectExe|prime-select||optional"
     "_resetEffectsExe|${_binDir}/kfocus-reset-effects||optional"
     "_resetWidgetsExe|${_binDir}/kfocus-reset-widgets||optional"
