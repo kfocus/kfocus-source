@@ -2,6 +2,8 @@
 
 include /usr/share/dpkg/pkg-info.mk
 
+# We used to disable beta sectiins in pinning, but stopped as this hindered
+# Beta testing.
 #IS_RELEASE=1
 #ifeq ($(findstring beta,$(DEB_VERSION)), beta)
 #	IS_RELEASE=0
@@ -16,6 +18,8 @@ include /usr/share/dpkg/pkg-info.mk
 override_dh_auto_build:
 	sed 's/XXX_PKG_VER_XXX/$(DEB_VERSION)/' kfocus-nvidia-pinning.in > kfocus-nvidia-pinning
 	sed 's/XXX_PKG_VER_XXX/$(DEB_VERSION)/' kfocus-nvidia-pinning-edge.in > kfocus-nvidia-pinning-edge
+# We used to disable beta sectiins in pinning, but stopped as this hindered
+# Beta testing.
 	#if [ '$(IS_RELEASE)' = 1 ]; then sed -i '/^## BEGIN BETA SECTION/,/^## \. END BETA SECTION/d' kfocus-nvidia-pinning; fi
 	#if [ '$(IS_RELEASE)' = 1 ]; then sed -i '/^## BEGIN BETA SECTION/,/^## \. END BETA SECTION/d' kfocus-nvidia-pinning-edge; fi
 	dh_auto_build
