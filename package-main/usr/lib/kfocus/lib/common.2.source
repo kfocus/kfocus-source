@@ -956,6 +956,71 @@ _cm2SudoEnvFn () {
   "${_cmd_list[@]}";
 }
 
+_cm2EchoPlasmaKbLayoutFn () {
+  declare _layout_info_str _layout_idx_str _layout_str_list _layout_idx \
+    _line _do_use_next_line;
+
+  _layout_info_str="$(dbus-send --print-reply --session \
+    --dest=org.kde.keyboard /Layouts \
+    org.kde.KeyboardLayouts.getLayoutsList)" || {
+    _cm2WarnStrFn 'Could not get keyboard layout list!';
+    return 1;
+  }
+  [ -n "${_layout_info_str}" ] || {
+    _cm2WarnStrFn 'Keyboard layout list info is empty!';
+    return 1;
+  }
+  _layout_idx_str="$(dbus-send --print-reply=literal --session \
+    --dest=org.kde.keyboard /Layouts \
+    org.kde.KeyboardLayouts.getLayout)" || {
+    _cm2WarnStrFn 'Could not get active layout index!';
+    return 1;
+  }
+  [ -n "${_layout_idx_str}" ] || {
+    _cm2WarnStrFn 'Keyboard layout index info is empty!';
+    return 1;
+  }
+
+  _layout_str_list=()
+  _do_use_next_line='n';
+  while read -r _line; do
+    if [[ "${_line}" =~ ^\ *struct\ \{$ ]]; then
+      _do_use_next_line='y';
+      continue;
+    fi
+    if [ "${_do_use_next_line}" = 'y' ] \
+      && [[ "${_line}" =~ ^\ *string\ \"([^\"]*)\"$ ]]; then
+      _layout_str_list+=( "${BASH_REMATCH[1]}" );
+      _do_use_next_line='n';
+      continue;
+    fi
+  done <<< "${_layout_info_str}"
+
+  if [ "${#_layout_str_list[@]}" = '0' ]; then
+    _cm2WarnStrFn 'Could not parse keyboard layouts out of layout list info!';
+    return 1;
+  fi
+
+  if [[ "${_layout_idx_str}" =~ ^\ *uint32\ (.*)$ ]]; then
+    _layout_idx="${BASH_REMATCH[1]}";
+  else
+    _cm2WarnStrFn \
+      'Could not parse keyboard layout index of out layout index info!';
+    return 1;
+  fi
+  if ! [[ "${_layout_idx}" =~ ^(0|[1-9][0-9]*)$ ]]; then
+    _cm2WarnStrFn 'Keyboard layout index is not a positive or zero integer!';
+    return 1;
+  fi
+
+  echo "${_layout_str_list[_layout_idx]}" || {
+    _cm2WarnStrFn \
+      'Layout index not valid, layouts were changed during detection!';
+    return 2;
+  }
+  return 0;
+}
+
 # Regression tests only
 _cm2SetIsTtyFn () {
   if [[ "${1:-}" =~ ^[Yy] ]]; then

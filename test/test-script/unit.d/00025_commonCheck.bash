@@ -119,6 +119,7 @@ _echoFormatFn   () { printf '  %-4.4s : %-14.14s %-2.2s %-14.14s ' "$@"; }
 #                                       logins
 #   14   _cm2SudoEnvFn              : Mimic 'sudo -E' by injecting a full
 #                                     environment into the command line
+#   15_  _cm2EchoPlasmaKbLayoutFn   : Echo Plasma's active keyboard layout
 
 #####
 # See CONTRIBUTING.md, Header Section for function doc template
@@ -1142,6 +1143,14 @@ _audit_cm2SyslogFn () {
   return "${_fail_count}";
 }
 ## . END _audit_cm2SyslogFn }
+
+# Summary   : _cm2EchoPlasmaKbLayoutFn
+# Purpose   : Gets the active primary keyboard layout from KDE and echoes it.
+#           : Does not print layout variations.
+# Arguments : none
+# Outputs   : Keyboard layout
+# Returns   : 0 on success, 1 on failure, 2 if the detected layout is invalid
+#           : and the function should be retried.
 
 _runTestFn () {
   declare _ret_int _audit_fn_list _loop_idx _loop_fn_str;
