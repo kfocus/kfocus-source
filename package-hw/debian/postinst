@@ -379,8 +379,8 @@ _handle_ir1Xg3Fn () {
     '/etc/default/grub.d/kfocus.cfg|/usr/lib/kfocus/conf/ir1xg3-etc_default_grub.d_kfocus.cfg'
     # Clear initramfs config
     '/etc/initramfs-tools/conf.d/kfocus.conf|'
-    # Clear any general module configs such as sound, nv-power, sound-pop fix
-    '/etc/modprobe.d/kfocus.conf|'
+    # Add   general module configs such as sound, nv-power, sound-pop
+    '/etc/modprobe.d/kfocus.conf|/usr/lib/kfocus/conf/ir1xg3-etc_modprobe.d_kfocus.conf'
     # Clear a list of modules to load on boot such as keyboard, fan on M/XE
     '/etc/modules-load.d/kfocus.conf|'
     # Clear a sleep script which toggles xhci and pstate management
