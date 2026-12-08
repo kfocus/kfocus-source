@@ -133,8 +133,8 @@ _handle_defaultFn () {
   _symlinkTable+=(
     # Disable mods from _initramfsGfxModuleList in /etc/initramfs-tools/modules
     '_setInitramfsGfxModulesFn|'
-    # Clear bigger tty fonts for the HiDPI screen
-    '/etc/default/console-setup|'
+    # Reset tty settings for low-DPI screen
+    '/etc/default/console-setup|/usr/lib/kfocus/conf/lodpi-etc_default_console-setup|y'
     # Add   boot params
     '/etc/default/grub.d/kfocus.cfg|/usr/lib/kfocus/conf/dflt-etc_default_grub.d_kfocus.cfg'
     # Clear initramfs config
@@ -166,8 +166,8 @@ _handle_genericFn () {
   _symlinkTable+=(
     # Disable mods from _initramfsGfxModuleList in /etc/initramfs-tools/modules
     '_setInitramfsGfxModulesFn|'
-    # Clear bigger tty fonts for the HiDPI screen
-    '/etc/default/console-setup|'
+    # Reset tty settings for low-DPI screen
+    '/etc/default/console-setup|/usr/lib/kfocus/conf/lodpi-etc_default_console-setup|y'
     # Clear boot params
     '/etc/default/grub.d/kfocus.cfg|'
     # Clear initramfs config
@@ -199,8 +199,8 @@ _handle_xeg2Fn () {
   _symlinkTable+=(
     # Disable mods from _initramfsGfxModuleList in /etc/initramfs-tools/modules
     '_setInitramfsGfxModulesFn|'
-    # Clear bigger tty fonts for the HiDPI screen
-    '/etc/default/console-setup|'
+    # Reset tty settings for low-DPI screen
+    '/etc/default/console-setup|/usr/lib/kfocus/conf/lodpi-etc_default_console-setup|y'
     # Add   boot params for to minimize flicker
     '/etc/default/grub.d/kfocus.cfg|/usr/lib/kfocus/conf/m2g4-etc_default_grub.d_kfocus.cfg'
     # Clear initramfs config
@@ -232,8 +232,8 @@ _handle_xeg3Fn () {
   _symlinkTable+=(
     # Disable mods from _initramfsGfxModuleList in /etc/initramfs-tools/modules
     '_setInitramfsGfxModulesFn|'
-    # Clear bigger tty fonts for the HiDPI screen
-    '/etc/default/console-setup|'
+    # Reset tty settings for low-DPI screen
+    '/etc/default/console-setup|/usr/lib/kfocus/conf/lodpi-etc_default_console-setup|y'
     # Add   boot params for to minimize flicker
     '/etc/default/grub.d/kfocus.cfg|/usr/lib/kfocus/conf/xeg3-etc_default_grub.d_kfocus.cfg'
     # Clear initramfs config
@@ -266,7 +266,7 @@ _handle_arg1Fn () {
     # Disable mods from _initramfsGfxModuleList in /etc/initramfs-tools/modules
     '_setInitramfsGfxModulesFn|'
     # Add   bigger tty fonts for the HiDPI screen
-    '/etc/default/console-setup|/usr/lib/kfocus/conf/etc_default_console-setup|y'
+    '/etc/default/console-setup|/usr/lib/kfocus/conf/hidpi-etc_default_console-setup|y'
     # Add   boot params for to minimize flicker
     '/etc/default/grub.d/kfocus.cfg|/usr/lib/kfocus/conf/arg1-etc_default_grub.d_kfocus.cfg'
     # Clear initramfs config
@@ -306,7 +306,7 @@ _handle_ir14g1Fn () {
     # Enable i915  from _initramfsGfxModuleList in /etc/initramfs-tools/modules
     '_setInitramfsGfxModulesFn|i915'
     # Add   bigger tty fonts for the HiDPI screen
-    '/etc/default/console-setup|/usr/lib/kfocus/conf/etc_default_console-setup|y'
+    '/etc/default/console-setup|/usr/lib/kfocus/conf/hidpi-etc_default_console-setup|y'
     # Add   boot params to minimize flicker
     '/etc/default/grub.d/kfocus.cfg|/usr/lib/kfocus/conf/ir14g1-etc_default_grub.d_kfocus.cfg'
     # Add   No-op config that was once used to minimize initramfs size
@@ -340,7 +340,7 @@ _handle_ir1Xg2Fn () {
     # Enable i915  from _initramfsGfxModuleList in /etc/initramfs-tools/modules
     '_setInitramfsGfxModulesFn|i915'
     # Add   bigger tty fonts for the HiDPI screen
-    '/etc/default/console-setup|/usr/lib/kfocus/conf/etc_default_console-setup|y'
+    '/etc/default/console-setup|/usr/lib/kfocus/conf/hidpi-etc_default_console-setup|y'
     # Add   boot params to minimize flicker
     '/etc/default/grub.d/kfocus.cfg|/usr/lib/kfocus/conf/ir1xg2-etc_default_grub.d_kfocus.cfg'
     # Add   No-op config that was once used to minimize initramfs size
@@ -374,7 +374,7 @@ _handle_ir1Xg3Fn () {
     # Enable i915  from _initramfsGfxModuleList in /etc/initramfs-tools/modules
     '_setInitramfsGfxModulesFn|i915'
     # Add   bigger tty fonts for the HiDPI screen
-    '/etc/default/console-setup|/usr/lib/kfocus/conf/etc_default_console-setup|y'
+    '/etc/default/console-setup|/usr/lib/kfocus/conf/hidpi-etc_default_console-setup|y'
     # Add   boot params to use deep sleep
     '/etc/default/grub.d/kfocus.cfg|/usr/lib/kfocus/conf/ir1xg3-etc_default_grub.d_kfocus.cfg'
     # Clear initramfs config
@@ -412,7 +412,7 @@ _handle_m2g4Fn () {
     # Disable mods from _initramfsGfxModuleList in /etc/initramfs-tools/modules
     '_setInitramfsGfxModulesFn|'
     # Add   bigger tty fonts for the HiDPI screen
-    '/etc/default/console-setup|/usr/lib/kfocus/conf/etc_default_console-setup|y'
+    '/etc/default/console-setup|/usr/lib/kfocus/conf/hidpi-etc_default_console-setup|y'
     # Add   boot params for m2g4
     '/etc/default/grub.d/kfocus.cfg|/usr/lib/kfocus/conf/m2g4-etc_default_grub.d_kfocus.cfg'
     # Clear initramfs config
@@ -451,7 +451,7 @@ _handle_m2g5Fn () {
     # Disable mods from _initramfsGfxModuleList in /etc/initramfs-tools/modules
     '_setInitramfsGfxModulesFn|'
     # Add   bigger tty fonts for the HiDPI screen
-    '/etc/default/console-setup|/usr/lib/kfocus/conf/etc_default_console-setup|y'
+    '/etc/default/console-setup|/usr/lib/kfocus/conf/hidpi-etc_default_console-setup|y'
     # Add   boot params for m2g5
     '/etc/default/grub.d/kfocus.cfg|/usr/lib/kfocus/conf/m2g5-etc_default_grub.d_kfocus.cfg'
     # Clear initramfs config
@@ -503,7 +503,7 @@ _handle_zrg1Fn () {
     # Disable mods from _initramfsGfxModuleList in /etc/initramfs-tools/modules
     '_setInitramfsGfxModulesFn|'
     # Add   bigger tty fonts for the HiDPI screen
-    '/etc/default/console-setup|/usr/lib/kfocus/conf/etc_default_console-setup|y'
+    '/etc/default/console-setup|/usr/lib/kfocus/conf/hidpi-etc_default_console-setup|y'
     # Add   boot params
     '/etc/default/grub.d/kfocus.cfg|/usr/lib/kfocus/conf/m2g6-etc_default_grub.d_kfocus.cfg'
     # Clear initramfs config
@@ -541,7 +541,7 @@ _handle_m2g6Fn () {
     # Disable mods from _initramfsGfxModuleList in /etc/initramfs-tools/modules
     '_setInitramfsGfxModulesFn|'
     # Add   bigger tty fonts for the HiDPI screen
-    '/etc/default/console-setup|/usr/lib/kfocus/conf/etc_default_console-setup|y'
+    '/etc/default/console-setup|/usr/lib/kfocus/conf/hidpi-etc_default_console-setup|y'
     # Add   boot params
     '/etc/default/grub.d/kfocus.cfg|/usr/lib/kfocus/conf/m2g6-etc_default_grub.d_kfocus.cfg'
     # Clear initramfs config
@@ -574,8 +574,8 @@ _handle_nxg1Fn () {
   _symlinkTable+=(
     # Enable i915  from _initramfsGfxModuleList in /etc/initramfs-tools/modules
     '_setInitramfsGfxModulesFn|i915'
-    # Clear bigger tty fonts for the HiDPI screen
-    '/etc/default/console-setup|'
+    # Reset tty settings for low-DPI screen
+    '/etc/default/console-setup|/usr/lib/kfocus/conf/lodpi-etc_default_console-setup|y'
     # Add   boot param to prevent flicker
     '/etc/default/grub.d/kfocus.cfg|/usr/lib/kfocus/conf/nxg1-etc_default_grub.d_kfocus.cfg'
     # Add   No-op config that was once used to minimize initramfs size
@@ -606,8 +606,8 @@ _handle_otherFn () {
   _symlinkTable+=(
     # Disable mods from _initramfsGfxModuleList in /etc/initramfs-tools/modules
     '_setInitramfsGfxModulesFn|'
-    # Clear bigger tty fonts for the HiDPI screen
-    '/etc/default/console-setup|'
+    # Reset tty settings for low-DPI screen
+    '/etc/default/console-setup|/usr/lib/kfocus/conf/lodpi-etc_default_console-setup|y'
     # Clear boot params
     '/etc/default/grub.d/kfocus.cfg|'
     # Clear initramfs config

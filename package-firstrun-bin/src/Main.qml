@@ -1226,6 +1226,34 @@ Kirigami.ApplicationWindow {
             regenUiFn( interTemplatePage, false );
             break;
 
+        case 'diskPassphraseChangeErrorItem':
+            initPageFn([
+              headerHighlightRect, interTopHeading,
+              instructionsText,    pictureColumn,
+              interActionButton,   interSkipButton
+            ]);
+
+            pageTitleText             = getCryptDiskTextFn('Disk Passphrase',
+                                          systemDataMap.cryptDiskList);
+            pageTitleImage            = imgDir + 'encrypted_drive.svg';
+            headerHighlightRect.color = '#ff9900';
+            interTopHeading.text
+              = 'Error Changing Disk Passphrase';
+            instructionsText.text
+              = '<p><b>An error occurred while changing disk '
+              + 'passphrases</b>. This may be the result of the system being '
+              + 'configured improperly. See below for details.</p>'
+
+              + '<p><pre>' + handleCryptoChangeEngine.stdout + '</pre></p>'
+              ;
+            interActionButton.text      = 'Try Again';
+            interActionButton.icon.name = 'arrow-right';
+            interSkipButton.text        = 'No Thanks';
+            interImageList              = [ 'exclamation.svg' ];
+            actionName                  = 'retryCrypt';
+            regenUiFn( interTemplatePage, false );
+            break;
+
         case 'diskPassphraseChangeFailedItem':
             initPageFn([
               headerHighlightRect, interTopHeading,
@@ -2165,6 +2193,8 @@ Kirigami.ApplicationWindow {
         onAppExited : {
             if ( exitCode === 127 ) {
                 switchPageFn( 'pkexecDeclineCryptChangeItem' );
+            } else if ( exitCode == 201 ) {
+                switchPageFn( 'diskPassphraseChangeErrorItem' );
             } else {
                 let stdout_list = stdout.split('\n').slice(0, -1);
                 if ( cryptChangeMode === 'changeCrypt' ) {
@@ -2297,7 +2327,7 @@ Kirigami.ApplicationWindow {
                       'pkexec '
                       + systemDataMap.binDir
                       + '/kfocus-check-crypt -m '
-                      + defaultCryptList.join(' '),
+                      + defaultCryptList.join(' ') + ' 2>&1',
                       newPassphraseBox.text + '\n' + kb_layout + '\n' );
                     switchPageFn( 'diskPassphraseChangeInProgressItem' );
                 }
@@ -2343,7 +2373,7 @@ Kirigami.ApplicationWindow {
                       'pkexec '
                       + systemDataMap.binDir
                       + '/kfocus-check-crypt -r '
-                      + systemDataMap.cryptDiskList.join(' '),
+                      + systemDataMap.cryptDiskList.join(' ') + ' 2>&1',
                       oldPassphraseBox.text
                       + '\n'
                       + newPassphraseBox.text
