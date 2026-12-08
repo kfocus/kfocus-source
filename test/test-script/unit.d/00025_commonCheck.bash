@@ -119,7 +119,7 @@ _echoFormatFn   () { printf '  %-4.4s : %-14.14s %-2.2s %-14.14s ' "$@"; }
 #                                       logins
 #   14   _cm2SudoEnvFn              : Mimic 'sudo -E' by injecting a full
 #                                     environment into the command line
-#   15_  _cm2EchoPlasmaKbLayoutFn   : Echo Plasma's active keyboard layout
+#   15_A _cm2EchoPlasmaKbLayoutFn   : Echo Plasma's active keyboard layout
 
 #####
 # See CONTRIBUTING.md, Header Section for function doc template
@@ -1144,6 +1144,7 @@ _audit_cm2SyslogFn () {
 }
 ## . END _audit_cm2SyslogFn }
 
+## BEGIN _cm2EchoPlasmaKbLayoutFn {
 # Summary   : _cm2EchoPlasmaKbLayoutFn
 # Purpose   : Gets the active primary keyboard layout from KDE and echoes it.
 #           : Does not print layout variations.
@@ -1151,6 +1152,217 @@ _audit_cm2SyslogFn () {
 # Outputs   : Keyboard layout
 # Returns   : 0 on success, 1 on failure, 2 if the detected layout is invalid
 #           : and the function should be retried.
+#
+## . END _cm2EchoPlasmaKbLayoutFn }
+#
+## BEGIN _audit_cm2EchoPlasmaKbLayoutFn {
+_kbLayoutIdx='0';
+export _kbLayoutIdx;
+_audit_cm2EchoPlasmaKbLayoutFn () {
+  declare _orig_dbus_send_exe _assert_table _bit_list _loop_line \
+    _mode_str _expect_exit_code _expect_output _test_exit_code _test_output \
+    _ret_int _msg;
+
+  _orig_dbus_send_exe="${_cm2DbusSendExe}";
+
+  _mock_dbus_send_fn() {
+    declare _mode_str _arg _arg_arr_layout_list _arg_arr_layout_idx _arg_arr_list \
+      _arg_arr_ref _arg_arr_list_idx _arg_idx _output_map _output_info_str \
+      _bit_list;
+
+    _mode_str="${1:-}";
+    shift;
+    [ -n "${_mode_str}" ] || return 2;
+
+    # Create lists of expected arguments
+    _arg_arr_layout_list=(
+      --print-reply --session --dest=org.kde.keyboard /Layouts
+      org.kde.KeyboardLayouts.getLayoutsList
+    );
+    _arg_arr_layout_idx=(
+      --print-reply=literal --session --dest=org.kde.keyboard /Layouts
+      org.kde.KeyboardLayouts.getLayout
+    );
+    _arg_arr_list=( '_arg_arr_layout_list' '_arg_arr_layout_idx' );
+    _output_map=(
+      '_arg_arr_layout_list|method return time=1796676521.986502 sender=:1.16 -> destination=:1.237 serial=12074 reply_serial=2
+   array [
+      struct {
+         string "us"
+         string ""
+         string "English (US)"
+      }
+      struct {
+         string "es"
+         string ""
+         string "Spanish"
+      }
+      struct {
+         string "de"
+         string ""
+         string "German"
+      }
+   ]'
+      "_arg_arr_layout_idx|   uint32 ${_kbLayoutIdx}"
+    )
+
+    # Disqualify all lists that do not exactly match the provided arguments
+    _arg_idx=0;
+    for _arg in "$@"; do
+      for _arg_arr_list_idx in "${!_arg_arr_list[@]}"; do
+        declare -n _arg_arr_ref="${_arg_arr_list[_arg_arr_list_idx]}";
+        if [ "${_arg_arr_ref[_arg_idx]:-UNSET}" != "${_arg}" ]; then
+          unset "_arg_arr_list[${_arg_arr_list_idx}]";
+        fi
+      done
+      _arg_arr_list=( "${_arg_arr_list[@]}" );
+      (( _arg_idx++ )) || true;
+    done
+
+    # Ensure only one argument list candidate remains
+    if [ "${#_arg_arr_list[@]}" != '1' ]; then
+      return 2;
+    fi
+
+    case "${_mode_str}" in
+      'normal')
+        ;;
+      'layout_list_err')
+        if [ "${_arg_arr_list[0]}" = '_arg_arr_layout_list' ]; then
+          return 1;
+        fi
+        ;;
+      'layout_list_empty')
+        if [ "${_arg_arr_list[0]}" = '_arg_arr_layout_list' ]; then
+          return 0;
+        fi
+        ;;
+      'layout_list_invalid')
+        if [ "${_arg_arr_list[0]}" = '_arg_arr_layout_list' ]; then
+          echo 'method return time=1796676521.986502 sender=:1.16 -> destination=:1.237 serial=12074 reply_serial=2
+   array [
+         string "us"
+         string ""
+         string "English (US)"
+         string "es"
+         string ""
+         string "Spanish"
+         string "de"
+         string ""
+         string "German"
+   ]'
+          return 0;
+        fi
+        ;;
+      'layout_idx_err')
+        if [ "${_arg_arr_list[0]}" = '_arg_arr_layout_idx' ]; then
+          return 1;
+        fi
+        ;;
+      'layout_idx_empty')
+        if [ "${_arg_arr_list[0]}" = '_arg_arr_layout_idx' ]; then
+          return 0;
+        fi
+        ;;
+      'layout_idx_invalid')
+        if [ "${_arg_arr_list[0]}" = '_arg_arr_layout_idx' ]; then
+          echo "   blargh ${_kbLayoutIdx}"
+          return 0;
+        fi
+        ;;
+      *)
+        return 2;
+        ;;
+    esac
+
+    # Find the output string for the argument list candidate and echo it
+    for _output_info_str in "${_output_map[@]}"; do
+      # -d$'\x01' makes 'read' look for a delimiter that does not exist, so
+      #   the entire string is read.
+      IFS='|' read -r -d$'\x01' -a _bit_list <<< "${_output_info_str}";
+      if [ "${_bit_list[0]}" = "${_arg_arr_list[0]}" ]; then
+        echo "${_bit_list[1]}";
+        return 0;
+      fi
+    done
+
+    # Should be unreachable.
+    return 1;
+  }
+  _mock_dbus_send_normal_fn () {
+    _mock_dbus_send_fn 'normal' "$@";
+  }
+  _mock_dbus_send_layout_list_err_fn() {
+    _mock_dbus_send_fn 'layout_list_err' "$@";
+  }
+  _mock_dbus_send_layout_list_empty_fn() {
+    _mock_dbus_send_fn 'layout_list_empty' "$@";
+  }
+  _mock_dbus_send_layout_list_invalid_fn() {
+    _mock_dbus_send_fn 'layout_list_invalid' "$@";
+  }
+  _mock_dbus_send_layout_idx_err_fn() {
+    _mock_dbus_send_fn 'layout_idx_err' "$@";
+  }
+  _mock_dbus_send_layout_idx_empty_fn() {
+    _mock_dbus_send_fn 'layout_idx_empty' "$@";
+  }
+  _mock_dbus_send_layout_idx_invalid_fn() {
+    _mock_dbus_send_fn 'layout_idx_invalid' "$@";
+  }
+
+  _assert_table=(
+    # _mode_str, _layout_idx, _expect_exit_code, _expect_output
+    'normal|0|0|us'
+    'normal|1|0|es'
+    'normal|2|0|de'
+    'normal|3|2|warn: Layout index not valid, layouts were changed during detection!'
+    'layout_list_err|0|1|warn: Could not get keyboard layout list!'
+    'layout_list_empty|0|1|warn: Keyboard layout list info is empty!'
+    'layout_list_invalid|0|1|warn: Could not parse keyboard layouts out of layout list info!'
+    'layout_idx_err|0|1|warn: Could not get active layout index!'
+    'layout_idx_empty|0|1|warn: Keyboard layout index info is empty!'
+    'layout_idx_invalid|0|1|warn: Could not parse keyboard layout index out of layout index info!'
+    'normal|-1|1|warn: Keyboard layout index is not a positive or zero integer!'
+    'normal|foo|1|warn: Keyboard layout index is not a positive or zero integer!'
+  )
+
+  _ret_int=0;
+  for _loop_line in "${_assert_table[@]}"; do
+    IFS='|' read -r -a _bit_list <<< "${_loop_line}";
+    _mode_str="${_bit_list[0]}";
+    _kbLayoutIdx="${_bit_list[1]}";
+    _expect_exit_code="${_bit_list[2]}";
+    _expect_output="${_bit_list[3]}";
+    printf '  %-40.40s' "Assert for ${_bit_list[0]}|${_bit_list[1]}" >&2;
+
+    # bashsupport disable=BP2001
+    _cm2DbusSendExe="_mock_dbus_send_${_mode_str}_fn";
+
+    _test_output="$(_cm2EchoPlasmaKbLayoutFn 2>&1)";
+    _test_exit_code="$?";
+
+    if [ "${_test_exit_code}" = "${_expect_exit_code}" ] \
+      && [ "${_test_output}" = "${_expect_output}" ]; then
+      _cm2EchoFn '  ok   : echo layout function worked as expected';
+    else
+      _ret_int=1;
+      if [ "${_test_exit_code}" != "${_expect_exit_code}" ]; then
+        _msg="  fail : expected exit code ${_expect_exit_code}, ";
+        _msg+="got ${_test_exit_code}";
+        _cm2EchoFn "${_msg}";
+      fi
+      if [ "${_test_output}" != "${_expect_output}" ]; then
+        _msg="  fail : expected output |${_expect_output}|, ";
+        _msg+="got output |${_test_output}|"
+        _cm2EchoFn "${_msg}";
+      fi
+    fi
+  done
+
+  return "${_ret_int}";
+}
+## . END _audit_cm2EchoPlasmaKbLayoutFn }
 
 _runTestFn () {
   declare _ret_int _audit_fn_list _loop_idx _loop_fn_str;
@@ -1166,6 +1378,7 @@ _runTestFn () {
     '_audit_cm2PromptUserFn'
     '_audit_cm2TestVersFn'
     '_audit_cm2SyslogFn'
+    '_audit_cm2EchoPlasmaKbLayoutFn'
   );
 
   _loop_idx=1;

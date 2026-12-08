@@ -2233,9 +2233,25 @@ Kirigami.ApplicationWindow {
     // Used for shell commands that don't require a callback
     ShellEngine { id : exeRun }
 
+    // BEGIN getKbLayoutFn
+    // Purpose : Get the active keyboard layout from Plasma
+    function getKbLayoutFn () {
+      do {
+        exeRun.execSync(
+          'source /usr/lib/kfocus/lib/common.2.source; '
+          + '_cm2EchoPlasmaKbLayoutFn'
+        );
+        if ( exeRun.exitCode === 1 ) { return false; }
+      } while ( exeRun.exitCode === 2 );
+      return exeRun.stdout.trim();
+    }
+    // . END getKbLayoutFn
+
     // BEGIN takeActionFn
     // Purpose : Provide controls for click handlers and other events
     function takeActionFn () {
+        let kb_layout = "";
+
         switch ( actionName ) {
         case 'nextPage':
             gotoNextPageFn();
@@ -2272,13 +2288,17 @@ Kirigami.ApplicationWindow {
                     cryptErrorMessage.text
                       = 'No passphrase was entered. Please try again.';
                     cryptErrorMessage.visible = true;
+                } else if ( ( kb_layout = getKbLayoutFn() ) == "" ) {
+                    cryptErrorMessage.text
+                      = 'The keyboard layout could not be determined. Please try again.';
+                    cryptErrorMessage.visible = true;
                 } else {
                     handleCryptoChangeEngine.exec(
                       'pkexec '
                       + systemDataMap.binDir
                       + '/kfocus-check-crypt -m '
                       + defaultCryptList.join(' '),
-                      newPassphraseBox.text + '\n' );
+                      newPassphraseBox.text + '\n' + kb_layout + '\n' );
                     switchPageFn( 'diskPassphraseChangeInProgressItem' );
                 }
             } else {
@@ -2314,6 +2334,10 @@ Kirigami.ApplicationWindow {
                     cryptErrorMessage.text
                       = 'The old passphrase was not entered. Please try again.';
                     cryptErrorMessage.visible = true;
+                } else if ( ( kb_layout = getKbLayoutFn() ) == "" ) {
+                    cryptErrorMessage.text
+                      = 'The keyboard layout could not be determined. Please try again.';
+                    cryptErrorMessage.visible = true;
                 } else {
                     handleCryptoChangeEngine.exec(
                       'pkexec '
@@ -2323,6 +2347,8 @@ Kirigami.ApplicationWindow {
                       oldPassphraseBox.text
                       + '\n'
                       + newPassphraseBox.text
+                      + '\n'
+                      + kb_layout
                       + '\n' );
                     switchPageFn( 'diskPassphraseChangeInProgressItem' );
                 }

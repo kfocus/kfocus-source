@@ -960,7 +960,7 @@ _cm2EchoPlasmaKbLayoutFn () {
   declare _layout_info_str _layout_idx_str _layout_str_list _layout_idx \
     _line _do_use_next_line;
 
-  _layout_info_str="$(dbus-send --print-reply --session \
+  _layout_info_str="$("${_cm2DbusSendExe}" --print-reply --session \
     --dest=org.kde.keyboard /Layouts \
     org.kde.KeyboardLayouts.getLayoutsList)" || {
     _cm2WarnStrFn 'Could not get keyboard layout list!';
@@ -970,7 +970,7 @@ _cm2EchoPlasmaKbLayoutFn () {
     _cm2WarnStrFn 'Keyboard layout list info is empty!';
     return 1;
   }
-  _layout_idx_str="$(dbus-send --print-reply=literal --session \
+  _layout_idx_str="$("${_cm2DbusSendExe}" --print-reply=literal --session \
     --dest=org.kde.keyboard /Layouts \
     org.kde.KeyboardLayouts.getLayout)" || {
     _cm2WarnStrFn 'Could not get active layout index!';
@@ -1005,7 +1005,7 @@ _cm2EchoPlasmaKbLayoutFn () {
     _layout_idx="${BASH_REMATCH[1]}";
   else
     _cm2WarnStrFn \
-      'Could not parse keyboard layout index of out layout index info!';
+      'Could not parse keyboard layout index out of layout index info!';
     return 1;
   fi
   if ! [[ "${_layout_idx}" =~ ^(0|[1-9][0-9]*)$ ]]; then
@@ -1013,11 +1013,12 @@ _cm2EchoPlasmaKbLayoutFn () {
     return 1;
   fi
 
-  echo "${_layout_str_list[_layout_idx]}" || {
+  if ! [ -v "_layout_str_list[${_layout_idx}]" ]; then
     _cm2WarnStrFn \
       'Layout index not valid, layouts were changed during detection!';
     return 2;
-  }
+  fi
+  echo "${_layout_str_list[_layout_idx]}"
   return 0;
 }
 

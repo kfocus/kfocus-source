@@ -115,6 +115,76 @@ _getDefaultCryptList () {
 }
 ## . END _getDefaultCryptList
 
+## BEGIN _deleteInitrdBackupFn
+# Summary   : _deleteInitrdBackupFn
+# Purpose   : Deletes backup initrd.img files under /boot.
+# Example   : _deleteInitrdBackupFn
+# Arguments : none
+# Stdout    : none
+# Returns   : none
+#
+# This must be run as root.
+#
+_deleteInitrdBackupFn () {
+  declare _initrd_file;
+  for _initrd_file in /boot/initrd.img-*.kfocus-check-crypt; do
+    if ! [ -f "${_initrd_file}" ]; then continue; fi
+    rm -f "${_initrd_file}" || true;
+  done
+}
+## . END _deleteInitrdBackupFn
+
+## BEGIN _restoreInitrdBackupFn
+# Summary   : _restoreInitrdBackupFn
+# Purpose   : Restores backups of initrd.img files under /boot.
+# Example   : _restoreInitrdBackupFn
+# Arguments : none
+# Stdout    : none
+# Returns   : none
+#
+# This must be run as root.
+#
+_restoreInitrdBackupFn () {
+  declare _initrd_file;
+  for _initrd_file in /boot/initrd.img-*.kfocus-check-crypt; do
+    if ! [ -f "${_initrd_file}" ]; then continue; fi
+    cp "${_initrd_file}" "${_initrd_file%.kfocus-check-crypt}" || true;
+    rm -f "${_initrd_file}" || true;
+  done
+}
+## . END _restoreInitrdBackupFn
+
+## BEGIN _backupInitrdFilesFn
+# Summary   : _backupInitrdFilesFn
+# Purpose   : Creates backups of all initrd.img files under /boot, to assist
+#           : in preventing a user lockout.
+# Example   : _backupInitrdFilesFn
+# Arguments : none
+# Stdout    : none
+# Returns   : 0 on success, 1 on failure
+#
+# This must be run as root.
+#
+_backupInitrdFilesFn () {
+  declare _initrd_backup_failed _initrd_file;
+  _initrd_backup_failed='n';
+  for _initrd_file in /boot/initrd.img-*; do
+    if ! [ -f "${_initrd_file}" ]; then
+      continue;
+    fi
+    cp "${_initrd_file}" "${_initrd_file}.kfocus-check-crypt" || {
+      _initrd_backup_failed='y';
+      break;
+    }
+  done
+  if [ "${_initrd_backup_failed}" = 'y' ]; then
+    _deleteInitrdBackupFn;
+    return 1;
+  fi
+  return 0;
+}
+## . END _backupInitrdFilesFn
+
 ## BEGIN _modifyDiskPassFn
 # Summary   : _modifyDiskPassFn diskPart1 [diskPart2...]
 # Purpose   : Changes one or more disks that use the same passphrase
@@ -132,8 +202,8 @@ _getDefaultCryptList () {
 # This must be run as root.
 #
 _modifyDiskPassFn () {
-  declare _update_dev_list _fail_list \
-    _new_pass _grep_str _dev_str _old_pass;
+  declare _update_dev_list _fail_list _new_pass _grep_str _dev_str \
+    _old_pass _kb_layout _kb_setup_failed _tried_dev_count _;
 
   _update_dev_list=("$@");
   _fail_list=();
@@ -150,13 +220,45 @@ _modifyDiskPassFn () {
   fi
 
   read -r -s _new_pass;
+  read -r -s _kb_layout;
 
-  if [ -z "${_new_pass}" ]; then
+  if [ -z "${_new_pass}" ] || [ -z "${_kb_layout}" ]; then
     _cm2WarnStrFn "${_baseName}: Missing arguments.";
     exit 201;
   fi
 
+  # Back up existing initrd files under /boot
+  if ! _backupInitrdFilesFn; then
+    _cm2WarnStrFn 'Could not back up initrd images!';
+    exit 1;
+  fi
+
+  # Generate new initrd files with correct keyboard layout
+  _kb_setup_failed='n';
+  # shellcheck disable=SC2043
+  for _ in 1; do
+    loadkeys "${_kb_layout}" || {
+      _kb_setup_failed='y';
+      break;
+    }
+    setupcon --save-only || {
+      _kb_setup_failed='y';
+      break;
+    }
+    update-initramfs -c -k all || {
+      _kb_setup_failed='y';
+      break;
+    }
+  done
+  if [ "${_kb_setup_failed}" = 'y' ]; then
+    _restoreInitrdBackupFn;
+    _cm2WarnStrFn 'Could not regenerate initrd files!';
+    exit 1;
+  fi
+
+  # Change disk passphrases
   _grep_str="$( IFS=$'\n'; echo "${_cryptList[*]}" )";
+  _tried_dev_count='0';
   for _dev_str in "${_update_dev_list[@]}"; do
     if ! [ -b "${_dev_str}" ]; then
       _cm2WarnStrFn "${_baseName}: Ignore ${_dev_str}: not a block device.";
@@ -168,6 +270,8 @@ _modifyDiskPassFn () {
       continue;
     fi
 
+    (( _tried_dev_count++ )) || true;
+
     if { echo "${_old_pass}"; echo "${_new_pass}"; echo "${_new_pass}"; } \
       | cryptsetup luksChangeKey "${_dev_str}" 1>&2 2>/dev/null; then
       true;
@@ -176,6 +280,15 @@ _modifyDiskPassFn () {
     fi
   done
 
+  # If all disks failed passphrase changing, restore the initrd backup
+  if [ "${_tried_dev_count}" = "${#_fail_list[@]}" ]; then
+    _restoreInitrdBackupFn;
+  # Otherwise, get rid of the initrd backup
+  else
+    _deleteInitrdBackupFn;
+  fi
+
+  # Return info about which disks could not have their passphrases changed
   if [ "${#_fail_list[@]}" != 0 ]; then
     ( IFS=$'\n'; echo "${_fail_list[*]}"; )
   else
