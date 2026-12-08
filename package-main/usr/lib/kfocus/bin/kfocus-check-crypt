@@ -148,7 +148,7 @@ _restoreInitrdBackupFn () {
   declare _initrd_file;
   for _initrd_file in /boot/initrd.img-*.kfocus-check-crypt; do
     if ! [ -f "${_initrd_file}" ]; then continue; fi
-    cp "${_initrd_file}" "${_initrd_file#.kfocus-check-crypt}" || true;
+    cp "${_initrd_file}" "${_initrd_file%.kfocus-check-crypt}" || true;
     rm -f "${_initrd_file}" || true;
   done
 }
@@ -241,7 +241,7 @@ _modifyDiskPassFn () {
       _kb_setup_failed='y';
       break;
     }
-    setupcon --safe-only || {
+    setupcon --save-only || {
       _kb_setup_failed='y';
       break;
     }
