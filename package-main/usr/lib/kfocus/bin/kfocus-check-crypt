@@ -19,10 +19,10 @@ _importCommonFn () {
   _lib_file="${_baseDir}/lib/common.2.source";
   if [ -r "${_lib_file}" ]; then
     # shellcheck source=../lib/common.2.source
-    source "${_lib_file}" || exit 201;
+    source "${_lib_file}" || exit 101;
   else
     1>&2 echo "${_baseName}: ABORT - Cannot source lib |${_lib_file}|";
-    exit 201;
+    exit 101;
   fi
 }
 ## . END _importCommonFn
@@ -39,7 +39,7 @@ _importCommonFn () {
 #
 _populateCryptListFn () {
   declare _lsblk_str _filter_str;
-  udevadm settle >/dev/null 2>&1;
+  udevadm settle >/dev/null 2>&1 || true;
   if _lsblk_str="$(lsblk -lf)"; then
     _filter_str="$(grep 'crypto_LUKS' <<<"${_lsblk_str}" |cut -f1 -d' ' |sed -e 's/^/\/dev\//')";
     if ! [ "${_filter_str}" = "" ]; then
@@ -52,6 +52,108 @@ _populateCryptListFn () {
   fi
 }
 ## . END _populateCryptListFn
+
+# Trap uncaught exits and process exit in 'revert' mode
+_trapExitFn () {
+  _processExitFn 'revert' "$?";
+}
+trap _trapExitFn EXIT;
+
+## BEGIN _processExitFn
+# Summary   : _processExitFn [revert|cleanup] [exit_int]
+# Purpose   : Process a revert or cleanup stack of directives,
+#           : from the end to the beginning (LIFO-style)
+# Example   : _processExitFn 'revert' 101
+# Arguments : Positional:
+#           : 1. _mode_key can be 'revert' (default) or 'cleanup'
+#           :    If 'revert'  processes _revertStack  and exits 1
+#           :    If 'cleanup' processes _cleanupStack and exits 0
+#           : 2. _exit_int can be an integer between 0 and 125 inclusive.
+#           :     Defaults to 1 if out of range or absent.
+# Globals   : _revertStack, _cleanupStack
+# Stdout    : none
+# Returns   : none, exits with exit_int value.
+#
+_processExitFn () {
+  declare _mode_key _arg_int _exit_int _tgt_list _idx _line _bit_list \
+    _target_timestamp;
+
+  # Capture args, remove exit trap to be safe
+  _mode_key="${1:-revert}";
+  _arg_int="${2:-1}";
+  _exit_int='1';
+  if [[ "${_arg_int}" =~ ^[0-9]+$ ]] \
+    && (( _arg_int >= 0 && _arg_int < 126 )); then
+    _exit_int="${_arg_int}";
+  fi
+  trap - EXIT;
+
+  # Point _tgt_list to _revertStack or _cleanupStack per _mode_key.
+  if [ "${_mode_key}" = 'revert' ]; then
+    declare -n _tgt_list=_revertStack;
+  else
+    declare -n _tgt_list=_cleanupStack;
+  fi
+
+  # Process directives.
+  for (( _idx = ${#_tgt_list[@]} - 1; _idx > -1; _idx-- )); do
+    _line="${_tgt_list[$_idx]}";
+    IFS=';' read -r -a _bit_list <<< "${_line}";
+    case "${_bit_list[0]}" in
+      delete)
+        # 0 = directive, 1 = file to delete
+        if [ -f "${_bit_list[1]}" ]; then
+          rm -f "${_bit_list[1]}" >/dev/null 2>&1 || true;
+        fi
+        ;;
+      restore)
+        # 0 = directive, 1 = location of original file, 2 = timestamp of
+        #   original file
+        if [ -f "${_bit_list[1]}" ]; then
+          _target_timestamp="$(stat -c '%Y' "${_bit_list[1]}")";
+          # shellcheck disable=SC2004
+          if (( _target_timestamp > ${_bit_list[2]} )); then
+            mv "${_bit_list[1]}${_backupSuffixStr}" "${_bit_list[1]}" \
+              >/dev/null 2>&1 || true;
+          else
+            rm "${_bit_list[1]}${_backupSuffixStr}";
+          fi
+        fi
+        ;;
+    esac
+  done
+
+  # Exits as requested.
+  exit "${_exit_int}";
+}
+## . END _processExitFn
+
+## BEGIN _abortExitFn
+# Summary   : _abortExitFn [exit_int]
+# Purpose   : Clears any EXIT trap and exits.
+# Example   : _abortExitFn 101
+# Arguments : Positional:
+#           : 1. _exit_int can be an integer between 0 and 125 inclusive.
+#           :     Defaults to 1 if out of range or absent.
+# Globals   : none
+# Stdout    : none
+# Returns   : none, exits with exit_int value.
+#
+_abortExitFn () {
+  declare _arg_int _exit_int;
+
+  # Capture args, remove exit trap to be safe
+  _arg_int="${1:-1}";
+  _exit_int='1';
+  if [[ "${_arg_int}" =~ ^[0-9]+$ ]] \
+    && (( _arg_int >= 0 && _arg_int < 126 )); then
+    _exit_int="${_arg_int}";
+  fi
+
+  trap - EXIT;
+  exit "${_exit_int}";
+}
+## . END _abortExitFn
 
 ## BEGIN _checkDiskPassFn
 # Summary   : _checkDiskPassFn diskPart1
@@ -74,6 +176,48 @@ _checkDiskPassFn() {
     <<< "${_defaultStr}" 1>&2 2>/dev/null;
 }
 ## . END _checkDiskPassFn
+
+## BEGIN _backupInitrdFilesFn
+# Summary   : _backupInitrdFilesFn
+# Purpose   : Creates backups of all initrd.img files under /boot, to assist
+#           : in preventing a user lockout.
+# Example   : _backupInitrdFilesFn
+# Arguments : none
+# Stdout    : none
+# Returns   : 0 on success, 1 on failure
+#
+# This must be run as root.
+#
+_backupInitrdFilesFn () {
+  declare _initrd_file _backup_file _delete_partial_stack \
+    _restore_partial_stack;
+
+  _delete_partial_stack=();
+  _restore_partial_stack=();
+  for _initrd_file in /boot/initrd.img-*; do
+    if ! [ -f "${_initrd_file}" ]; then
+      continue;
+    fi
+
+    # MUST add backup file to stacks before copying, otherwise a partially
+    #   written file will not be cleaned up.
+    _backup_file="${_initrd_file}${_backupSuffixStr}";
+    _delete_partial_stack+=( "delete;${_backup_file}" );
+    _restore_partial_stack+=(
+      "restore;${_initrd_file};$(stat -c '%Y' "${_initrd_file}")"
+    );
+
+    cp "${_initrd_file}" "${_backup_file}" || {
+      _revertStack+=( "${_delete_partial_stack[@]}" );
+      return 1;
+    }
+  done
+
+  _revertStack+=( "${_restore_partial_stack[@]}" );
+  _cleanupStack+=( "${_delete_partial_stack[@]}" );
+  return 0;
+}
+## . END _backupInitrdFilesFn
 
 ## == BEGIN PUBLIC METHODS ============================================
 ## BEGIN _getDefaultCryptList
@@ -115,77 +259,6 @@ _getDefaultCryptList () {
 }
 ## . END _getDefaultCryptList
 
-## BEGIN _deleteInitrdBackupFn
-# Summary   : _deleteInitrdBackupFn
-# Purpose   : Deletes backup initrd.img files under /boot.
-# Example   : _deleteInitrdBackupFn
-# Arguments : none
-# Stdout    : none
-# Returns   : none
-#
-# This must be run as root.
-#
-_deleteInitrdBackupFn () {
-  declare _initrd_file;
-  for _initrd_file in /boot/initrd.img-*.kfocus-check-crypt; do
-    if ! [ -f "${_initrd_file}" ]; then continue; fi
-    rm -f "${_initrd_file}" >/dev/null 2>&1 || true;
-  done
-}
-## . END _deleteInitrdBackupFn
-
-## BEGIN _restoreInitrdBackupFn
-# Summary   : _restoreInitrdBackupFn
-# Purpose   : Restores backups of initrd.img files under /boot.
-# Example   : _restoreInitrdBackupFn
-# Arguments : none
-# Stdout    : none
-# Returns   : none
-#
-# This must be run as root.
-#
-_restoreInitrdBackupFn () {
-  declare _initrd_file;
-  for _initrd_file in /boot/initrd.img-*.kfocus-check-crypt; do
-    if ! [ -f "${_initrd_file}" ]; then continue; fi
-    cp "${_initrd_file}" "${_initrd_file%.kfocus-check-crypt}" \
-      >/dev/null 2>&1 || true;
-    rm -f "${_initrd_file}" >/dev/null 2>&1 || true;
-  done
-}
-## . END _restoreInitrdBackupFn
-
-## BEGIN _backupInitrdFilesFn
-# Summary   : _backupInitrdFilesFn
-# Purpose   : Creates backups of all initrd.img files under /boot, to assist
-#           : in preventing a user lockout.
-# Example   : _backupInitrdFilesFn
-# Arguments : none
-# Stdout    : none
-# Returns   : 0 on success, 1 on failure
-#
-# This must be run as root.
-#
-_backupInitrdFilesFn () {
-  declare _initrd_backup_failed _initrd_file;
-  _initrd_backup_failed='n';
-  for _initrd_file in /boot/initrd.img-*; do
-    if ! [ -f "${_initrd_file}" ]; then
-      continue;
-    fi
-    cp "${_initrd_file}" "${_initrd_file}.kfocus-check-crypt" || {
-      _initrd_backup_failed='y';
-      break;
-    }
-  done
-  if [ "${_initrd_backup_failed}" = 'y' ]; then
-    _deleteInitrdBackupFn;
-    return 1;
-  fi
-  return 0;
-}
-## . END _backupInitrdFilesFn
-
 ## BEGIN _modifyDiskPassFn
 # Summary   : _modifyDiskPassFn diskPart1 [diskPart2...]
 # Purpose   : Changes one or more disks that use the same passphrase
@@ -196,7 +269,7 @@ _backupInitrdFilesFn () {
 #             passphrase and new passphrase from stdin.
 # Stdout    : A list of disk devices that were tried and failed, one
 #             per line. A blank string if all disks passed.
-# Returns   : 0 or the number of failed disks.
+# Returns   : none, exits via _processExitFn or _abortExitFn
 # Notes     : Only disks in "${_cryptList[@]}" are considered.
 #             Devices provided not in this list are discarded.
 #
@@ -204,22 +277,23 @@ _backupInitrdFilesFn () {
 #
 _modifyDiskPassFn () {
   declare _update_dev_list _fail_list _new_pass _grep_str _dev_str \
-    _old_pass _kb_layout _kb_setup_failed _tried_dev_count _kb_conf_str \
-    _kb_conf_rebuild_str _line _xkblayout_found _kb_conf_file \
-    _dpkg_reconfigure_output _;
+    _old_pass _kb_layout _tried_dev_count _kb_conf_str _kb_conf_rebuild_str \
+    _line _xkblayout_found _kb_conf_file _dpkg_reconfigure_output \
+    _kb_conf_backup_file;
 
   _update_dev_list=("$@");
   _fail_list=();
 
   if [ -z "${_update_dev_list[*]}" ]; then
     _cm2WarnStrFn "${_baseName}: Missing arguments.";
-    exit 201;
+    _abortExitFn 101;
   fi
 
-  if [ "${_readOldPassFlag}" != "0" ]; then
-    _old_pass="${_defaultStr}";
-  else
+  # Newline-delimited reads prevent passphrase corruption.
+  if [ "${_doReadOldPass}" = 'y' ]; then
     read -r -s _old_pass;
+  else
+    _old_pass="${_defaultStr}";
   fi
 
   read -r -s _new_pass;
@@ -227,66 +301,63 @@ _modifyDiskPassFn () {
 
   if [ -z "${_new_pass}" ] || [ -z "${_kb_layout}" ]; then
     _cm2WarnStrFn "${_baseName}: Missing arguments.";
-    exit 201;
+    _abortExitFn 101;
   fi
+
+  # Read keyboard configuration file
+  _kb_conf_file='/etc/default/keyboard';
+  _kb_conf_str="$(cat "${_kb_conf_file}")" || {
+    _cm2WarnStrFn 'Could not read global keyboard configuration!';
+    _abortExitFn 101;
+  }
+
+  # Change the XKBLAYOUT variable in the config file to specify the active
+  #   keyboard layout
+  _kb_conf_rebuild_str='';
+  _xkblayout_found='n';
+  while read -r _line; do
+    if [[ "${_kb_conf_str}" =~ ^([[:space:]]*XKBLAYOUT=) ]]; then
+      _kb_conf_rebuild_str+="${BASH_REMATCH[1]}\"${_kb_layout}\""$'\n';
+      _xkblayout_found='y';
+    else
+      _kb_conf_rebuild_str+="${_kb_conf_str}"$'\n';
+    fi
+  done <<< "${_kb_conf_str}";
+  if [ "${_xkblayout_found}" = 'n' ]; then
+    _kb_conf_rebuild_str+="XKBLAYOUT=\"${_kb_layout}\""$'\n';
+  fi
+
+  # Backup the original keyboard config file
+  _kb_conf_backup_file="${_kb_conf_file}${_backupSuffixStr}"
+  cp "${_kb_conf_file}" "${_kb_conf_backup_file}" || {
+    _cm2WarnStrFn 'Could not back up global keyboard configuration!';
+    _revertStack+=( "delete;${_kb_conf_backup_file}" );
+    _processExitFn 'revert' 101;
+  }
+  _revertStack+=(
+    "restore;${_kb_conf_file};$(stat -c '%Y' "${_kb_conf_file}")"
+  );
+  _cleanupStack+=( "delete;${_kb_conf_backup_file}" );
+
+  # Write the new configuration
+  echo "${_kb_conf_rebuild_str}" > "${_kb_conf_file}" || {
+    _cm2WarnStrFn 'Could not write new global keyboard configuration!';
+    _processExitFn 'revert' 101;
+  }
 
   # Back up existing initrd files under /boot
   if ! _backupInitrdFilesFn; then
     _cm2WarnStrFn 'Could not back up initrd images!';
-    exit 201;
+    _processExitFn 'revert' 101;
   fi
 
-  # Generate new initrd files with correct keyboard layout
-  _kb_setup_failed='n';
-  _kb_conf_file='/etc/default/keyboard';
-  # shellcheck disable=SC2043
-  for _ in 1; do
-    _kb_conf_str="$(cat "${_kb_conf_file}")" || {
-      _kb_setup_failed='y';
-      break;
-    }
-
-    _kb_conf_rebuild_str="";
-    _xkblayout_found='n';
-    while read -r _line; do
-      if [[ "${_kb_conf_str}" =~ ^([[:space:]]*XKBLAYOUT=) ]]; then
-        _kb_conf_rebuild_str+="${BASH_REMATCH[1]}\"${_kb_layout}\""$'\n';
-        _xkblayout_found='y';
-      else
-        _kb_conf_rebuild_str+="${_kb_conf_str}"$'\n';
-      fi
-    done <<< "${_kb_conf_str}"
-    if [ "${_xkblayout_found}" = 'n' ]; then
-      _kb_conf_rebuild_str+="XKBLAYOUT=\"${_kb_layout}\""$'\n';
-    fi
-
-    echo "${_kb_conf_rebuild_str}" \
-      > "${_kb_conf_file}.kfocus-check-crypt" || {
-      rm -f "${_kb_conf_file}.kfocus-check-crypt" >/dev/null 2>&1 || true;
-      _kb_setup_failed='y';
-      break;
-    }
-
-    mv "${_kb_conf_file}.kfocus-check-crypt" "${_kb_conf_file}" || {
-      rm -f "${_kb_conf_file}.kfocus-check-crypt" >/dev/null 2>&1 || true;
-      _kb_setup_failed='y';
-      break;
-    }
-
-    ## This automatically runs update-initramfs for us.
-    _dpkg_reconfigure_output="$(DEBIAN_FRONTEND=noninteractive \
-      dpkg-reconfigure keyboard-configuration 2>&1)" || {
-      echo "${_dpkg_reconfigure_output}";
-      _kb_setup_failed='y';
-      break;
-    }
-  done
-  if [ "${_kb_setup_failed}" = 'y' ]; then
-    _restoreInitrdBackupFn;
-    _cm2WarnStrFn \
-      'Could not adjust keyboard config and regenerate initrd files!';
-    exit 201;
-  fi
+  # This automatically runs update-initramfs for us.
+  _dpkg_reconfigure_output="$(DEBIAN_FRONTEND=noninteractive \
+    dpkg-reconfigure keyboard-configuration 2>&1)" || {
+    _cm2WarnStrFn 'Could not apply new keyboard configuration! Details:';
+    _cm2EchoFn "${_dpkg_reconfigure_output}";
+    _processExitFn 'revert' 101;
+  }
 
   # Change disk passphrases
   _grep_str="$( IFS=$'\n'; echo "${_cryptList[*]}" )";
@@ -312,12 +383,10 @@ _modifyDiskPassFn () {
     fi
   done
 
-  # If all disks failed passphrase changing, restore the initrd backup
+  # If all disks failed passphrase changing, restore backups
   if [ "${_tried_dev_count}" = "${#_fail_list[@]}" ]; then
-    _restoreInitrdBackupFn;
-  # Otherwise, get rid of the initrd backup
-  else
-    _deleteInitrdBackupFn;
+    ( IFS=$'\n'; echo "${_fail_list[*]}"; )
+    _processExitFn 'revert' "${#_fail_list[@]}";
   fi
 
   # Return info about which disks could not have their passphrases changed
@@ -326,7 +395,7 @@ _modifyDiskPassFn () {
   else
     echo -n;
   fi
-  return "${#_fail_list[@]}";
+  _processExitFn 'cleanup' "${#_fail_list[@]}";
 }
 ## . END _modifyDisksPassFn
 
@@ -352,7 +421,7 @@ _echoCryptListFn () {
 _exitIfNotRootFn () {
   if [ "$(id -u)" != 0 ]; then
     _cm2ErrStrFn "Please run as root: ${_escExe} ./${_baseName} $*";
-    exit 202;
+    exit 101;
   fi
 }
 
@@ -379,14 +448,14 @@ _mainFn () {
       _exitIfNotRootFn "$@";
       shift;
       _populateCryptListFn;
-      _readOldPassFlag="0";
+      _doReadOldPass='y';
       _modifyDiskPassFn "$@";;
     '-q')
       _populateCryptListFn;
       _echoCryptListFn;;
     *)
       _cm2ErrStrFn 'No directive specified';
-      exit 201;;
+      exit 101;;
   esac;
   ## . End Dispatch to command
   exit; # Raw exit to propagate above return values
@@ -394,9 +463,13 @@ _mainFn () {
 ## . END MAIN
 
 ## BEGIN Declare and set global vars
-declare _defaultStr _escExe _cryptList _readOldPassFlag;
+declare _defaultStr _escExe _cryptList _doReadOldPass _cleanupStack \
+  _revertStack _backupSuffixStr;
 _defaultStr="$(echo 6b7562756e74750a |xxd -r -p)";
-_readOldPassFlag="1";
+_doReadOldPass='n';
+_cleanupStack=();
+_revertStack=();
+_backupSuffixStr='.kfocus-check-crypt';
 # . END Declare and set global vars
 
 ## BEGIN Run main if script is not sourced

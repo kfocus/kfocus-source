@@ -1242,9 +1242,11 @@ Kirigami.ApplicationWindow {
             instructionsText.text
               = '<p><b>An error occurred while changing disk '
               + 'passphrases</b>. This may be the result of the system being '
-              + 'configured improperly. See below for details.</p>'
+              + 'configured improperly. See below for details.<br></p>'
 
-              + '<p><pre>' + handleCryptoChangeEngine.stdout + '</pre></p>'
+              + '<p style="font-family: monospace">'
+              + handleCryptoChangeEngine.stdout.replace(/\n/g, "<br>")
+              + '</p>'
               ;
             interActionButton.text      = 'Try Again';
             interActionButton.icon.name = 'arrow-right';
@@ -2193,7 +2195,7 @@ Kirigami.ApplicationWindow {
         onAppExited : {
             if ( exitCode === 127 ) {
                 switchPageFn( 'pkexecDeclineCryptChangeItem' );
-            } else if ( exitCode == 201 ) {
+            } else if ( exitCode == 101 ) {
                 switchPageFn( 'diskPassphraseChangeErrorItem' );
             } else {
                 let stdout_list = stdout.split('\n').slice(0, -1);
