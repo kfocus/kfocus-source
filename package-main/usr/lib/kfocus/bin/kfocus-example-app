@@ -65,10 +65,14 @@ _processExitFn () {
   fi
 
   # Process directives. This currently does nothing but prints.
-  for (( _idx = ${#_tgt_list} - 1; _idx > -1; _idx-- )); do
+  for (( _idx = ${#_tgt_list[@]} - 1; _idx > -1; _idx-- )); do
     _line="${_tgt_list[$_idx]}";
-    IFS=';' read -r _bit_list <<< "${_line}";
+    IFS=':' read -r _bit_list <<< "${_line}";
     echo "Directive is |${_bit_list[0]}| args are |${_bit_list[*]:1}|";
+    echo 'Use the timestamp (_bit_list[2]) for restore operations';
+    echo 'to simply delete the backup if the restoration file is unchanged.';
+    # shellcheck disable=SC2016
+    echo 'See stat -c %Y "${_bit_list[1]}" to check.';
   done
 
   # Exits as requested.
@@ -159,19 +163,20 @@ _formatFn () {
 # Returns   : none
 #
 _handleInitrdFilesFn () {
-  declare _delete_initrd_stack _revert_initrd_stack \
-    _initrd_file _initrd_backup_file;
+  declare _delete_initrd_stack _restore_initrd_stack \
+    _initrd_file _initrd_backup_file _timestamp;
 
   _delete_initrd_stack=();
-  _revert_initrd_stack=();
+  _restore_initrd_stack=();
   for _initrd_file in /boot/initrd.img-*; do
     _initrd_backup_file="${_initrd_file}.bak";
+    _delete_initrd_stack+=( "delete:${_initrd_backup_file}" );
     cp "${_initrd_file}"  "${_initrd_backup_file}" || {
-      _revertStack+=( "${_delete_initrd_stack[@]}");
+      _revertStack+=( "${_delete_initrd_stack[@]}" );
       _processExitFn 'revert';
     }
-    _delete_initrd_stack+=( "delete:${_initrd_backup_file}" );
-    _revert_initrd_stack+=( "restore:${_initrd_backup_file}");
+    _timestamp="$(stat -c %Y "${_initrd_file}")";
+    _restore_initrd_stack+=( "restore:${_initrd_file}:${_timestamp}" );
   done
 
   # Do stuff here
@@ -184,8 +189,8 @@ _handleInitrdFilesFn () {
   # This block is a success:
   #   1. Any future 'revert' should revert these files
   #   2. Any future 'cleanup' should delete these files
-  _revertStack+=(  "${_revert_initrd_stack[@]}" );
-  _cleanupStack+=( "${_delete_initrd_stack[@]}" );
+  _revertStack+=(  "${_restore_initrd_stack[@]}" );
+  _cleanupStack+=( "${_delete_initrd_stack[@]}"  );
 }
 
 ## BEGIN _mainFn {
