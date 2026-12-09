@@ -39,7 +39,7 @@ _importCommonFn () {
 #
 _populateCryptListFn () {
   declare _lsblk_str _filter_str;
-  udevadm settle;
+  udevadm settle >/dev/null 2>&1;
   if _lsblk_str="$(lsblk -lf)"; then
     _filter_str="$(grep 'crypto_LUKS' <<<"${_lsblk_str}" |cut -f1 -d' ' |sed -e 's/^/\/dev\//')";
     if ! [ "${_filter_str}" = "" ]; then
@@ -129,7 +129,7 @@ _deleteInitrdBackupFn () {
   declare _initrd_file;
   for _initrd_file in /boot/initrd.img-*.kfocus-check-crypt; do
     if ! [ -f "${_initrd_file}" ]; then continue; fi
-    rm -f "${_initrd_file}" || true;
+    rm -f "${_initrd_file}" >/dev/null 2>&1 || true;
   done
 }
 ## . END _deleteInitrdBackupFn
@@ -148,8 +148,9 @@ _restoreInitrdBackupFn () {
   declare _initrd_file;
   for _initrd_file in /boot/initrd.img-*.kfocus-check-crypt; do
     if ! [ -f "${_initrd_file}" ]; then continue; fi
-    cp "${_initrd_file}" "${_initrd_file%.kfocus-check-crypt}" || true;
-    rm -f "${_initrd_file}" || true;
+    cp "${_initrd_file}" "${_initrd_file%.kfocus-check-crypt}" \
+      >/dev/null 2>&1 || true;
+    rm -f "${_initrd_file}" >/dev/null 2>&1 || true;
   done
 }
 ## . END _restoreInitrdBackupFn
@@ -203,12 +204,14 @@ _backupInitrdFilesFn () {
 #
 _modifyDiskPassFn () {
   declare _update_dev_list _fail_list _new_pass _grep_str _dev_str \
-    _old_pass _kb_layout _kb_setup_failed _tried_dev_count _;
+    _old_pass _kb_layout _kb_setup_failed _tried_dev_count _kb_conf_str \
+    _kb_conf_rebuild_str _line _xkblayout_found _kb_conf_file \
+    _dpkg_reconfigure_output _;
 
   _update_dev_list=("$@");
   _fail_list=();
 
-  if [ -z  "${_update_dev_list[*]}" ]; then
+  if [ -z "${_update_dev_list[*]}" ]; then
     _cm2WarnStrFn "${_baseName}: Missing arguments.";
     exit 201;
   fi
@@ -230,30 +233,59 @@ _modifyDiskPassFn () {
   # Back up existing initrd files under /boot
   if ! _backupInitrdFilesFn; then
     _cm2WarnStrFn 'Could not back up initrd images!';
-    exit 1;
+    exit 201;
   fi
 
   # Generate new initrd files with correct keyboard layout
   _kb_setup_failed='n';
+  _kb_conf_file='/etc/default/keyboard';
   # shellcheck disable=SC2043
   for _ in 1; do
-    loadkeys "${_kb_layout}" || {
+    _kb_conf_str="$(cat "${_kb_conf_file}")" || {
       _kb_setup_failed='y';
       break;
     }
-    setupcon --save-only || {
+
+    _kb_conf_rebuild_str="";
+    _xkblayout_found='n';
+    while read -r _line; do
+      if [[ "${_kb_conf_str}" =~ ^([[:space:]]*XKBLAYOUT=) ]]; then
+        _kb_conf_rebuild_str+="${BASH_REMATCH[1]}\"${_kb_layout}\""$'\n';
+        _xkblayout_found='y';
+      else
+        _kb_conf_rebuild_str+="${_kb_conf_str}"$'\n';
+      fi
+    done <<< "${_kb_conf_str}"
+    if [ "${_xkblayout_found}" = 'n' ]; then
+      _kb_conf_rebuild_str+="XKBLAYOUT=\"${_kb_layout}\""$'\n';
+    fi
+
+    echo "${_kb_conf_rebuild_str}" \
+      > "${_kb_conf_file}.kfocus-check-crypt" || {
+      rm -f "${_kb_conf_file}.kfocus-check-crypt" >/dev/null 2>&1 || true;
       _kb_setup_failed='y';
       break;
     }
-    update-initramfs -c -k all || {
+
+    mv "${_kb_conf_file}.kfocus-check-crypt" "${_kb_conf_file}" || {
+      rm -f "${_kb_conf_file}.kfocus-check-crypt" >/dev/null 2>&1 || true;
+      _kb_setup_failed='y';
+      break;
+    }
+
+    ## This automatically runs update-initramfs for us.
+    _dpkg_reconfigure_output="$(DEBIAN_FRONTEND=noninteractive \
+      dpkg-reconfigure keyboard-configuration 2>&1)" || {
+      echo "${_dpkg_reconfigure_output}";
       _kb_setup_failed='y';
       break;
     }
   done
   if [ "${_kb_setup_failed}" = 'y' ]; then
     _restoreInitrdBackupFn;
-    _cm2WarnStrFn 'Could not regenerate initrd files!';
-    exit 1;
+    _cm2WarnStrFn \
+      'Could not adjust keyboard config and regenerate initrd files!';
+    exit 201;
   fi
 
   # Change disk passphrases
@@ -261,12 +293,12 @@ _modifyDiskPassFn () {
   _tried_dev_count='0';
   for _dev_str in "${_update_dev_list[@]}"; do
     if ! [ -b "${_dev_str}" ]; then
-      _cm2WarnStrFn "${_baseName}: Ignore ${_dev_str}: not a block device.";
+      #_cm2WarnStrFn "${_baseName}: Ignore ${_dev_str}: not a block device.";
       continue;
     fi
 
     if ! grep -q "${_dev_str}" <<< "${_grep_str}"; then
-      _cm2WarnStrFn "${_baseName}: Ignore ${_dev_str}: not in crypt list.";
+      #_cm2WarnStrFn "${_baseName}: Ignore ${_dev_str}: not in crypt list.";
       continue;
     fi
 
