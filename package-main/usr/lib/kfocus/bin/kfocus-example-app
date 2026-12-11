@@ -24,7 +24,7 @@ EOS
 
 # Trap uncaught exits and process exit in 'revert' mode
 _trapExitFn () {
-  _processExitFn 'revert';
+  _processExitFn 'revert' "$?";
 }
 trap _trapExitFn EXIT;
 
@@ -32,52 +32,76 @@ trap _trapExitFn EXIT;
 # Summary   : _processExitFn [revert|cleanup] [exit_int]
 # Purpose   : Process a revert or cleanup stack of directives,
 #           : from the end to the beginning (LIFO-style)
-# Example   : _processExitFn 'revert'
+# Example   : _processExitFn 'revert' 101
 # Arguments : Positional:
 #           : 1. _mode_key can be 'revert' (default) or 'cleanup'
-#           :    If 'revert'  processes _revertStack  and exits 1
-#           :    If 'cleanup' processes _cleanupStack and exits 0
-#           : 2. _exit_int can be any integer. Used to override default
-#           :     exit_int if provided (0-126). IGNORED IF OUT OF RANGE.
-# Globals   : _revertStack, _cleanupStack
-# Outputs   : none
+#           :    If 'revert'  processes _revertLifoStack  and exits 1
+#           :    If 'cleanup' processes _cleanupLifoStack and exits 0
+#           : 2. _exit_int can be an integer between 0 and 125 inclusive.
+#           :     Defaults to 1 if out of range or absent.
+# Globals   : _revertLifoStack, _cleanupLifoStack
+# Stdout    : none
 # Returns   : none, exits with exit_int value.
 #
 _processExitFn () {
-  declare _mode_key _arg_int _exit_int _tgt_list _idx _line _bit_list;
+  declare _mode_key _arg_int _exit_int _tgt_lifo_stack \
+    _idx _line _bit_list _check_timestamp;
 
   # Capture args, remove exit trap to be safe
   _mode_key="${1:-revert}";
-  _arg_int="${2:-}";
+  _arg_int="${2:-1}";
+  _exit_int='1';
   if [[ "${_arg_int}" =~ ^[0-9]+$ ]] \
     && (( _arg_int >= 0 && _arg_int < 126 )); then
-    _exit_int="${_arg_int}" || true;
+    _exit_int="${_arg_int}";
   fi
   trap - EXIT;
 
-  # Point _tgt_list to _revertStack or _cleanupStack per _mode_key.
+  # Point _tgt_lifo_stack to _revertLifoStack or _cleanupLifoStack
+  #   per _mode_key.
   if [ "${_mode_key}" = 'revert' ]; then
-    declare -n _tgt_list=_revertStack;
-    if [ -z "${_exit_int}" ]; then _exit_int=1; fi
+    declare -n _tgt_lifo_stack=_revertLifoStack;
   else
-    declare -n _tgt_list=_cleanupStack;
-    if [ -z "${_exit_int}" ]; then _exit_int=0; fi
+    declare -n _tgt_lifo_stack=_cleanupLifoStack;
   fi
 
-  # Process directives. This currently does nothing but prints.
-  for (( _idx = ${#_tgt_list[@]} - 1; _idx > -1; _idx-- )); do
-    _line="${_tgt_list[$_idx]}";
-    IFS=':' read -r _bit_list <<< "${_line}";
-    echo "Directive is |${_bit_list[0]}| args are |${_bit_list[*]:1}|";
-    echo 'Use the timestamp (_bit_list[2]) for restore operations';
-    echo 'to simply delete the backup if the restoration file is unchanged.';
-    # shellcheck disable=SC2016
-    echo 'See stat -c %Y "${_bit_list[1]}" to check.';
+  # Process directives.
+  for (( _idx = ${#_tgt_lifo_stack[@]} - 1; _idx > -1; _idx-- )); do
+    _line="${_tgt_lifo_stack[$_idx]}";
+    IFS=';' read -r -a _bit_list <<< "${_line}";
+    case "${_bit_list[0]}" in
+      delete)
+        # 0 = directive, 1 = file to delete
+        if [ -f "${_bit_list[1]}" ]; then
+          rm -f "${_bit_list[1]}" >/dev/null 2>&1 || true;
+        fi
+        ;;
+      undo)
+        # 0 = directive, 1 = location of original file,
+        #   2 = timestamp of original file
+        if [ -f "${_bit_list[1]}${_backupSuffixStr}" ]; then
+          _check_timestamp='';
+          if [ -f "${_bit_list[1]}" ]; then
+            _check_timestamp="$(stat -c '%Y' "${_bit_list[1]}")";
+          fi
+
+          # Do not overwrite an unchanged file
+          if [ "${_check_timestamp}" = "${_bit_list[2]}" ]; then
+            rm "${_bit_list[1]}${_backupSuffixStr}" || true;
+          # Restore a modified or absent file
+          else
+            mv "${_bit_list[1]}${_backupSuffixStr}" "${_bit_list[1]}" \
+              >/dev/null 2>&1 || true;
+          fi
+        fi
+        ;;
+    esac
   done
 
   # Exits as requested.
   exit "${_exit_int}";
 }
+## . END _processExitFn }
 
 ## BEGIN _importCommonFn {
 # Summary   : _importCommonFn
@@ -155,42 +179,42 @@ _formatFn () {
 
 ## BEGIN _handleInitrdFilesFn {
 # Summary   : _handleInitrdFilesFn
-# Purpose   : Example function that populates _cleanupStack, _revertStack
+# Purpose   : Example function that populates _cleanupLifoStack, _revertLifoStack
 # Example   : _handleInitrdFilesFn;
 # Arguments : none
-# Globals   : _cleanupStack, _revertStack
+# Globals   : _cleanupLifoStack, _revertLifoStack
 # Outputs   : Modifies initrd files (if run as root)
 # Returns   : none
 #
 _handleInitrdFilesFn () {
-  declare _delete_initrd_stack _restore_initrd_stack \
+  declare _delete_stack _undo_stack \
     _initrd_file _initrd_backup_file _timestamp;
 
-  _delete_initrd_stack=();
-  _restore_initrd_stack=();
+  _delete_stack=();
+  _undo_stack=();
   for _initrd_file in /boot/initrd.img-*; do
     _initrd_backup_file="${_initrd_file}.bak";
-    _delete_initrd_stack+=( "delete:${_initrd_backup_file}" );
+    _delete_stack+=( "delete:${_initrd_backup_file}" );
     cp "${_initrd_file}"  "${_initrd_backup_file}" || {
-      _revertStack+=( "${_delete_initrd_stack[@]}" );
-      _processExitFn 'revert';
+      _revertLifoStack+=( "${_delete_stack[@]}" );
+      _processExitFn 'revert' 1;
     }
     _timestamp="$(stat -c %Y "${_initrd_file}")";
-    _restore_initrd_stack+=( "restore:${_initrd_file}:${_timestamp}" );
+    _undo_stack+=( "undo:${_initrd_file}:${_timestamp}" );
   done
 
   # Do stuff here
   if [ ! -f /some/file ]; then
     # Ohh no! Fail! I want to delete initrd files during revert!
-    _revertStack+=( "${_delete_initrd_stack[@]}" );
-    _processExitFn 'revert';
+    _revertLifoStack+=( "${_delete_stack[@]}" );
+    _processExitFn 'revert' 1;
   fi
 
   # This block is a success:
   #   1. Any future 'revert' should revert these files
   #   2. Any future 'cleanup' should delete these files
-  _revertStack+=(  "${_restore_initrd_stack[@]}" );
-  _cleanupStack+=( "${_delete_initrd_stack[@]}"  );
+  _revertLifoStack+=(  "${_undo_stack[@]}" );
+  _cleanupLifoStack+=( "${_delete_stack[@]}"  );
 }
 
 ## BEGIN _mainFn {
@@ -269,14 +293,14 @@ EOT
 ## BEGIN Declare and assign global vars {
 # <= Declare all package variables
 declare _userId _binName _binDir _baseName _baseDir _topDir _libDir \
-  _revertStack _cleanupStack;
+  _revertLifoStack _cleanupLifoStack;
 
 # Set values that will load for tests
 _userId="$(id -u)";
 
 # These are used for revert and cleanup on exit
-_cleanupStack=();
-_revertStack=();
+_cleanupLifoStack=();
+_revertLifoStack=();
 ## . END Declare and assign global vars }
 
 ## BEGIN Run mainFn when script is NOT sourced {
@@ -311,7 +335,7 @@ if [[ "${BASH_SOURCE[0]}" == "${0}" ]]; then
   _mainFn "$@";
 
   # Exit with cleanup
-  _processExitFn 'cleanup';
+  _processExitFn 'cleanup' 0;
 fi
 ## . END Run mainFn when script is NOT sourced }
 

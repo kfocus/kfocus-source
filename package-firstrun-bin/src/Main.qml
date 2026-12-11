@@ -1165,9 +1165,9 @@ Kirigami.ApplicationWindow {
                   defaultCryptList)
               + ' using the default passphrase</b>. This is insecure, '
               + 'and we recommend you use the form below to change it '
-              + 'to a unique passphrase. <b>IMPORTANT:</b> All disks using '
-              + 'the default passphrase will be changed to use the new '
-              + 'passphrase.</p>'
+              + 'to a unique passphrase. <b>IMPORTANT:</b> All attached '
+              + 'disks using the default passphrase, including USB disks, '
+              + 'will be changed to use the new passphrase.</p>'
               ;
             cryptSecondaryText.text
               = '<p><b>Please keep a copy of '
@@ -1383,8 +1383,9 @@ Kirigami.ApplicationWindow {
             cryptInstructionsText.text
               = '<p><b>Please enter the old passphrase of the disk(s) you want '
               + 'to modify</b>. Then provide the passphrase you would like '
-              + 'to use instead. <b>All disks using the specified old '
-              + 'passphrase will be modified to use the new one.</p>'
+              + 'to use instead. <b>IMPORTANT:</b> All attached disks using '
+              + 'the specified old passphrase, including USB disks, will be '
+              + 'modified to use the new one.</p>'
               ;
             cryptSecondaryText.text
               = '<p><b>Please keep a copy of '
