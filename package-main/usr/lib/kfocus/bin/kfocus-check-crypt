@@ -191,13 +191,34 @@ _checkDiskPassFn() {
 #
 _reconfigKbdFn () {
   declare _kb_layout _kb_conf_file _kb_conf_backup_file _kb_conf_str \
-    _kb_conf_rebuild_str _xkblayout_found _line;
+    _kb_conf_rebuild_str _is_xkblayout_found _line;
 
   _kb_layout="${1:-}"
   [ -z "${_kb_layout}" ] && return 1;
 
   # Read keyboard configuration file
   _kb_conf_file='/etc/default/keyboard';
+  if ! [ -f "${_kb_conf_file}" ]; then
+    cat <<EOF > "${_kb_conf_file}"
+# KEYBOARD CONFIGURATION FILE
+
+# Consult the keyboard(5) manual page.
+
+XKBMODEL="pc105"
+XKBLAYOUT="us"
+XKBVARIANT=""
+BACKSPACE="guess"
+XKBOPTIONS=""
+EOF
+    # shellcheck disable=SC2181
+    if [ "$?" != '0' ]; then
+      _cm2WarnStrFn \
+        'Global keyboard config missing and cannot be regenerated!';
+      _revertLifoStack+=( "delete;${_kb_conf_file}" );
+      return 1;
+    fi
+  fi
+
   _kb_conf_str="$(cat "${_kb_conf_file}")" || {
     _cm2WarnStrFn 'Could not read global keyboard configuration!';
     return 1;
@@ -206,16 +227,16 @@ _reconfigKbdFn () {
   # Change the XKBLAYOUT variable in the config file to specify the active
   #   keyboard layout
   _kb_conf_rebuild_str='';
-  _xkblayout_found='n';
+  _is_xkblayout_found='n';
   while read -r _line; do
     if [[ "${_line}" =~ ^([[:space:]]*XKBLAYOUT=) ]]; then
       _kb_conf_rebuild_str+="${BASH_REMATCH[1]}\"${_kb_layout}\""$'\n';
-      _xkblayout_found='y';
+      _is_xkblayout_found='y';
     else
       _kb_conf_rebuild_str+="${_line}"$'\n';
     fi
   done <<< "${_kb_conf_str}";
-  if [ "${_xkblayout_found}" = 'n' ]; then
+  if [ "${_is_xkblayout_found}" = 'n' ]; then
     _kb_conf_rebuild_str+="XKBLAYOUT=\"${_kb_layout}\""$'\n';
   fi
 
@@ -391,17 +412,19 @@ _modifyDiskPassFn () {
   fi
 
   if [ -n "${_rootCryptDev}" ]; then
-    # Reconfigure the system-wide keyboard layout if the root disk's
+    # Reconfigure the system-wide keyboard layout if the root disk
     #   passphrase will be changed
     if echo "${_old_pass}" \
-      | cryptsetup luksOpen --test-passphrase "${_rootCryptDev}"; then
+      | cryptsetup luksOpen --test-passphrase "${_rootCryptDev}" \
+      >/dev/null 2>&1; then
       # Back up and modify keyboard config
       _reconfigKbdFn "${_kb_layout}" || _processExitFn 'revert' 101;
 
       # Back up and modify initrd files
       _commitKbdConfigFn "${_kb_layout}" || _processExitFn 'revert' 101;
     else
-      # Remove the root disk from the crypt list so it doesn't get retried
+      _failed_mod_dev_list+=( "${_rootCryptDev}" );
+      # Remove the root disk from the crypt list so it does not get retried
       for _dev_idx in "${!_cryptList[@]}"; do
         if [ "${_cryptList[_dev_idx]}" = "${_rootCryptDev}" ]; then
           unset "_cryptList[${_dev_idx}]";
