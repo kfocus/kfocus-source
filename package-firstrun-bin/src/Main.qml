@@ -2308,7 +2308,7 @@ Kirigami.ApplicationWindow {
             handleDefaultCryptListEngine.exec(
               'pkexec '
               + systemDataMap.binDir
-              + '/kfocus-check-crypt -c ' );
+              + '/kfocus-crypt-util -c ' );
             switchPageFn( 'diskPassphraseCheckerItem' );
             break;
 
@@ -2329,7 +2329,7 @@ Kirigami.ApplicationWindow {
                     handleCryptoChangeEngine.exec(
                       'pkexec '
                       + systemDataMap.binDir
-                      + '/kfocus-check-crypt -m '
+                      + '/kfocus-crypt-util -m '
                       + defaultCryptList.join(' ') + ' 2>&1',
                       newPassphraseBox.text + '\n' + kb_layout + '\n' );
                     switchPageFn( 'diskPassphraseChangeInProgressItem' );
@@ -2375,7 +2375,7 @@ Kirigami.ApplicationWindow {
                     handleCryptoChangeEngine.exec(
                       'pkexec '
                       + systemDataMap.binDir
-                      + '/kfocus-check-crypt -r '
+                      + '/kfocus-crypt-util -r '
                       + systemDataMap.cryptDiskList.join(' ') + ' 2>&1',
                       oldPassphraseBox.text
                       + '\n'

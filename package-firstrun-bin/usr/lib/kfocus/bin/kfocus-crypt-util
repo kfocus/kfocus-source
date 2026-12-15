@@ -1,13 +1,14 @@
 #!/bin/bash
 #
-# Copyright 2021-2022 MindShare Inc.
-# Written for the Kubuntu Focus by Michael Mikowski and Erich Eickmeyer
+# Copyright 2021-2026 MindShare Inc.
+# Written for the Kubuntu Focus by Michael Mikowski,
+#   Aaron Rainbolt, and Erich Eickmeyer
 #
-# Name    : kfocus-check-crypt
+# Name    : kfocus-crypt-util
 # Purpose : Helper app for crypt disks
 # License : GPL v2
 # Run by  : kfocus-firstrun-bin
-# Spec    : 203, 1314,3613
+# Spec    : 203,1314,3613,7053
 #
 set -u;
 
@@ -38,11 +39,16 @@ _importCommonFn () {
 # This can be run without being root.
 #
 _populateCryptListFn () {
-  declare _lsblk_str _filter_str _root_crypt_line _root_match_found \
-    _crypt_dev;
+  declare _lsblk_str _filter_str _root_crypt_line \
+    _root_match_found _crypt_dev;
+
+  # Settle devices and get a list of crypt devs
   udevadm settle >/dev/null 2>&1 || true;
   if _lsblk_str="$(lsblk -lf)"; then
-    _filter_str="$(grep 'crypto_LUKS' <<<"${_lsblk_str}" |cut -f1 -d' ' |sed -e 's/^/\/dev\//')";
+    _filter_str="$(
+      grep 'crypto_LUKS' <<<"${_lsblk_str}" \
+      | cut -f1 -d' ' | sed -e 's/^/\/dev\//'
+    )";
     if ! [ "${_filter_str}" = "" ]; then
       mapfile -t _cryptList <<<"${_filter_str}";
     else
@@ -52,6 +58,7 @@ _populateCryptListFn () {
     exit; # inherits error code from above (127 or 1)
   fi
 
+  # Search for an record _rootCryptDev
   _root_match_found='n';
   while read -r _root_crypt_line; do
     for _crypt_dev in "${_cryptList[@]}"; do
@@ -469,9 +476,6 @@ _modifyDiskPassFn () {
   # Return info about which disks could not have their passphrases changed
   if [ "${#_failed_mod_dev_list[@]}" != 0 ]; then
     ( IFS=$'\n'; echo "${_failed_mod_dev_list[*]}"; )
-  # This appears to be a no-op...
-  #else
-  #  echo -n;
   fi
   _processExitFn 'cleanup' "${#_failed_mod_dev_list[@]}";
 }
@@ -562,7 +566,7 @@ _defaultStr="$(echo 6b7562756e74750a |xxd -r -p)";
 _doReadOldPass='n';
 _cleanupLifoStack=();
 _revertLifoStack=();
-_backupSuffixStr='.kfocus-check-crypt';
+_backupSuffixStr='.kfocus-crypt-util';
 # . END Declare and set global vars
 
 ## BEGIN Run main if script is not sourced

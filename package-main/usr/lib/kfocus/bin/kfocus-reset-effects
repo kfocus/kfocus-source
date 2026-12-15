@@ -177,10 +177,10 @@ _resetShortcutsFn () {
 
     # Reset powerdevilrc settings.
     # On most systems, balanced is preferred for powerprofile on AC.
+    # Disabled default to performance ir14g3 because of fan (#6034)
     #
-    'pdev|AC!Performance|PowerProfile|balanced'
-    # Bump ir14g3 powerprofile to 'performance' on AC (#6034)
-    'pdev|AC!Performance|PowerProfile|performance|ir14g3'
+    # 'pdev|AC!Performance|PowerProfile|balanced'
+    # 'pdev|AC!Performance|PowerProfile|performance|ir14g3'
   );
 
   _tab_char=$'\t';
