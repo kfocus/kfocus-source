@@ -1,10 +1,14 @@
 Validate desktop files
-BEGIN Test 1 of 4:
+BEGIN Test 1 of 5:
+  Dir: ./package-kubuntu-contribute/usr/share/applications
+./kubuntu-contribute.desktop: hint: value "Documentation" for key "Categories" in group "Desktop Entry" does not contain a registered main category; application might only show up in a "catch-all" section of the application menu
+./kubuntu-donate.desktop: hint: value "Documentation" for key "Categories" in group "Desktop Entry" does not contain a registered main category; application might only show up in a "catch-all" section of the application menu
+BEGIN Test 2 of 5:
   Dir: ./package-main/usr/share/applications
-BEGIN Test 2 of 4:
+BEGIN Test 3 of 5:
   Dir: ./package-power-bin/usr/share/applications
-BEGIN Test 3 of 4:
+BEGIN Test 4 of 5:
   Dir: ./package-rollback/usr/share/applications
-BEGIN Test 4 of 4:
+BEGIN Test 5 of 5:
   Dir: ./package-tools/usr/share/applications
 ./kfocus-pick-gcc.desktop: hint: value "System;Development;X-Kubuntu-Focus;" for key "Categories" in group "Desktop Entry" contains more than one main category; application might appear more than once in the application menu
