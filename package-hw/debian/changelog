@@ -1,6 +1,13 @@
 kfocus-hw (26.04.7~beta1) resolute; urgency=medium
 
-  * Add console-setup configuration for standard DPI systems (#7053)
+  [ Aaron Rainbolt ]
+  * debian/postinst: Improve console-setup for all models (#7053)
+    * conf/etc_default_console-setup: replace with hidpi-etc_default_console-setup
+    * conf/lodpi-etc_default_console-setup: New for lodpi models
+
+  [ Michael S. Mikowski ]
+  * debian/postinst: Link ir14g3 module conf to prevent HDMI crackle (#7052)
+  * conf/ir1xg3-etc_modprobe.d_kfocus.conf: Add Ir14g3 module conf (#7052)
 
  -- Aaron Rainbolt <arainbolt@kfocus.org>  Tue, 08 Dec 2026 15:17:39 -0600
 
