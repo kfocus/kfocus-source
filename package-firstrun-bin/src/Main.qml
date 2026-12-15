@@ -1034,12 +1034,12 @@ Kirigami.ApplicationWindow {
               + '3.<br></p>'
 
               + '<p>' + ding02Str
-              + '<b>If you have a WiFi adaptor</b>, you should see a “network '
-              + 'button” like this in the system tray.<br></p>'
+              + '<b>If you have a Wi-Fi adaptor</b>, you should see a '
+              + '“network button” like this in the system tray.<br></p>'
 
               + '<p>' + ding03Str
               + '<b>Click the “network button”</b> to see a list of '
-              + 'connections. Then click on connect and enter your'
+              + 'connections. Then click on connect and enter your '
               + 'password if required.<br></p>'
 
               + '<p><b>If you cannot connect, click “No Thanks”</b> to '
@@ -1132,7 +1132,7 @@ Kirigami.ApplicationWindow {
               + 'your '
               + getCryptDiskTextFn( 'disk\'s passphrase',
                   systemDataMap.cryptDiskList)
-              + ' for security, click “Try Again.”.</p>'
+              + ' for security, click “Try Again.”</p>'
               ;
             interActionButton.text      = 'Try Again';
             interActionButton.icon.name = 'arrow-right';
@@ -1707,7 +1707,7 @@ Kirigami.ApplicationWindow {
               = '<p><b>Thunderbird is a fast, convenient, and powerful email '
               + 'client</b>. It provides privacy and security features not '
               + 'generally found in webmail systems, and works with many '
-              + 'email providers such as GMail and Yahoo. It can be used '
+              + 'email providers such as Gmail and Yahoo. It can be used '
               + 'with multiple email accounts at once, letting you see '
               + 'all your mail in one place.<br></p>'
 
