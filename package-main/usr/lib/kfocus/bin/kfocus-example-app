@@ -320,6 +320,8 @@ if [[ "${BASH_SOURCE[0]}" == "${0}" ]]; then
   _baseName="$( basename "${_binName}" )" || exit 101;
   export PYTHONPATH="${_topDir}/python3${PYTHONPATH:+:${PYTHONPATH}}"
 
+  # Add any traps in this block to avoid trapping errors
+  # of any script that might source this app, e.g. rtests
   trap _trapExitFn EXIT;
 
   # Import libs and assign more global vars
