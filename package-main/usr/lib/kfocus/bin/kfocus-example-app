@@ -26,7 +26,6 @@ EOS
 _trapExitFn () {
   _processExitFn 'revert' "$?";
 }
-trap _trapExitFn EXIT;
 
 ## BEGIN _processExitFn {
 # Summary   : _processExitFn [revert|cleanup] [exit_int]
@@ -286,7 +285,9 @@ EOT
   fi
 
   # Example: Use a function that requires uses revert or cleanup stack
-  _handleInitfdFileFn;
+  #   Requires root, may damage the system in pathological cases, disabled by
+  #   default.
+  #_handleInitrdFilesFn;
 }
 ## . END _mainFn }
 
@@ -318,6 +319,8 @@ if [[ "${BASH_SOURCE[0]}" == "${0}" ]]; then
   _topDir="$(   dirname  "${_baseDir}" )" || exit 101;
   _baseName="$( basename "${_binName}" )" || exit 101;
   export PYTHONPATH="${_topDir}/python3${PYTHONPATH:+:${PYTHONPATH}}"
+
+  trap _trapExitFn EXIT;
 
   # Import libs and assign more global vars
   _libDir="${_baseDir}/lib";
