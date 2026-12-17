@@ -343,6 +343,7 @@ _cm2CalcModelCodeFn () {
   case "${_dmi_name}" in
     V54x_6x_TU)       _code='xeg3';;
     L24x_26xJUx_JUXx) _code='arg1';;
+    Executive-14-UC2) _code='ir14g3';;
     LCS14-15u*)       _code='ir14g3';;
     LCS16-13i*)       _code='ir16g2';;
     LCS14-13i*)       _code='ir14g2';;
@@ -494,24 +495,39 @@ _cm2SmartInstallPkgsFn () {
 }
 
 _cm2ChkInstalledPkgFn () {
-  declare _pkg_name _status_str;
-  _pkg_name="${1:-}";
-  _status_str="$( 2>&1 \
-    dpkg-query -f '${db:Status-abbrev}' -W "${_pkg_name}"
-  )";
-  if grep -qE '^.i ' <<< "${_status_str}"; then return 0; fi
-  return 1;
+  declare _pkg_name_list _pkg_name _status_str;
+
+  _pkg_name_list=( "$@" );
+  [ "${#_pkg_name_list[@]}" = '0' ] && return 1;
+
+  for _pkg_name in "${_pkg_name_list[@]}"; do
+    if [ "${_pkg_name:$(( ${#_pkg_name} - 1 ))}" = '-' ]; then continue; fi
+    _status_str="$( 2>&1 \
+      dpkg-query -f '${db:Status-abbrev}' -W "${_pkg_name}"
+    )";
+    if ! grep -qE '^.i ' <<< "${_status_str}"; then
+      return 1;
+    fi
+  done
+
+  return 0;
 }
 
 _cm2ChkPkgFn () {
-  declare _pkg_str _pkg_count;
-  _pkg_str="${1:-}";
-  if [ -z "${_pkg_str}" ]; then return 1; fi
-  _pkg_count="$(apt-cache search -n "^${_pkg_str}\$" |wc -l)";
+  declare _pkg_name_list _pkg_name _pkg_count;
 
-  if [ "${_pkg_count}" = '1' ]; then
-    return 0; else return 1;
-  fi
+  _pkg_name_list=( "$@" );
+  [ "${#_pkg_name_list[@]}" = '0' ] && return 1;
+
+  for _pkg_name in "${_pkg_name_list[@]}"; do
+    if [ "${_pkg_name:$(( ${#_pkg_name} - 1 ))}" = '-' ]; then continue; fi
+    _pkg_count="$(apt-cache search -n "^${_pkg_name}\$" |wc -l)";
+    if [ "${_pkg_count}" != '1' ]; then
+      return 1;
+    fi
+  done
+
+  return 0;
 }
 
 _cm2EchoInstalledVersFn () {
@@ -1017,15 +1033,81 @@ _cm2EchoGraphicalLoginInfoFn() {
   printf '%s\n' "${_info_list[${#_info_list[@]}-1]}";
 }
 
-_cm2SudoEFn() {
-  declare env_list arg_list cmd_list;
+_cm2SudoEnvFn () {
+  declare _env_list _arg_list _cmd_list;
 
-  arg_list=( "$@" );
-  [ "${#arg_list[@]}" = '0' ] && return 1;
+  _arg_list=( "$@" );
+  [ "${#_arg_list[@]}" = '0' ] && return 1;
 
-  readarray -t -d '' env_list < <(env -0);
-  cmd_list=( "sudo" "env" "${env_list[@]}" "${arg_list[@]}" );
-  "${cmd_list[@]}";
+  readarray -t -d '' _env_list < <(env -0);
+  _cmd_list=( 'sudo' 'env' "${_env_list[@]}" "${_arg_list[@]}" );
+  "${_cmd_list[@]}";
+}
+
+_cm2EchoPlasmaKbLayoutFn () {
+  declare _layout_info_str _layout_idx_str _layout_str_list _layout_idx \
+    _line _do_use_next_line;
+
+  _layout_info_str="$("${_cm2DbusSendExe}" --print-reply --session \
+    --dest=org.kde.keyboard /Layouts \
+    org.kde.KeyboardLayouts.getLayoutsList)" || {
+    _cm2WarnStrFn 'Could not get keyboard layout list!';
+    return 1;
+  }
+  [ -n "${_layout_info_str}" ] || {
+    _cm2WarnStrFn 'Keyboard layout list info is empty!';
+    return 1;
+  }
+  _layout_idx_str="$("${_cm2DbusSendExe}" --print-reply=literal --session \
+    --dest=org.kde.keyboard /Layouts \
+    org.kde.KeyboardLayouts.getLayout)" || {
+    _cm2WarnStrFn 'Could not get active layout index!';
+    return 1;
+  }
+  [ -n "${_layout_idx_str}" ] || {
+    _cm2WarnStrFn 'Keyboard layout index info is empty!';
+    return 1;
+  }
+
+  _layout_str_list=()
+  _do_use_next_line='n';
+  while read -r _line; do
+    if [[ "${_line}" =~ ^\ *struct\ \{$ ]]; then
+      _do_use_next_line='y';
+      continue;
+    fi
+    if [ "${_do_use_next_line}" = 'y' ] \
+      && [[ "${_line}" =~ ^\ *string\ \"([^\"]*)\"$ ]]; then
+      _layout_str_list+=( "${BASH_REMATCH[1]}" );
+      _do_use_next_line='n';
+      continue;
+    fi
+  done <<< "${_layout_info_str}"
+
+  if [ "${#_layout_str_list[@]}" = '0' ]; then
+    _cm2WarnStrFn 'Could not parse keyboard layouts out of layout list info!';
+    return 1;
+  fi
+
+  if [[ "${_layout_idx_str}" =~ ^\ *uint32\ (.*)$ ]]; then
+    _layout_idx="${BASH_REMATCH[1]}";
+  else
+    _cm2WarnStrFn \
+      'Could not parse keyboard layout index out of layout index info!';
+    return 1;
+  fi
+  if ! [[ "${_layout_idx}" =~ ^(0|[1-9][0-9]*)$ ]]; then
+    _cm2WarnStrFn 'Keyboard layout index is not a positive or zero integer!';
+    return 1;
+  fi
+
+  if ! [ -v "_layout_str_list[${_layout_idx}]" ]; then
+    _cm2WarnStrFn \
+      'Layout index not valid, layouts were changed during detection!';
+    return 2;
+  fi
+  echo "${_layout_str_list[_layout_idx]}"
+  return 0;
 }
 
 # Regression tests only
@@ -1126,6 +1208,6 @@ export -f _cm2AskExitFn _cm2AssignExeVarsFn \
   _cm2ReadPromptYnFn _cm2RunLongCmdFn _cm2SetMsgFn _cm2StripTagsFn        \
   _cm2SucFn _cm2SucStrFn _cm2TestVersFn _cm2TrapErrorFn _cm2TrapExitFn    \
   _cm2TrapInterruptFn _cm2WarnFn _cm2WarnStrFn _cm2SetIsTtyFn             \
-  _cm2SetCliTypeFn _cm2SetLogLevelFn _cm2SetLogTagFn _cm2LogFn            \
-  _cm2ReinstallPkgsFn _cm2SmartInstallPkgsFn;
+  _cm2SudoEnvFn _cm2SetCliTypeFn _cm2SetLogLevelFn _cm2SetLogTagFn        \
+  _cm2LogFn _cm2ReinstallPkgsFn _cm2SmartInstallPkgsFn;
 ## . END Execute when sourced }

@@ -2,6 +2,10 @@
 # including sound issues, desktop shortcut issues, and syslog errors. Don't
 # prevent the user from intentionally installing it, but keep it from being
 # unintentionally installed.
+#
+# TODO: Remove? 'apt list' no longer shows wslu in the Ubuntu archives
+# for 26.04.
+#
 Package: wslu
 Pin: release o=*
 Pin-Priority: 50
@@ -33,6 +37,7 @@ Pin-Priority: 1001
 # and will likely cause issues with NVIDIA's CUDA packages. These are here
 # because these packages should be avoided even if kfocus-nvidia is not
 # installed.
+#
 Package: nvidia-cuda-toolkit
 Pin: release o=*
 Pin-Priority: -1
@@ -58,6 +63,7 @@ Pin-Priority: -1
 # Prohibit installation of Ubuntu VirtualBox packages, these are frequently
 # incompatible with the latest HWE/OEM kernel. We provide Oracle's packages
 # instead.
+#
 Package: virtualbox
 Pin: release o=*
 Pin-Priority: -1
@@ -80,6 +86,7 @@ Pin-Priority: -1
 
 # Prohibit installation of Ubuntu evdi-dkms, this is also incompatible with the
 # latest OEM kernel and Synaptic's package must be used instead.
+#
 Package: evdi-dkms
 Pin: release o=*
 Pin-Priority: -1

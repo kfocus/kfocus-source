@@ -4,7 +4,7 @@
  "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
 <policyconfig>
 
-  <action id="org.kfocus.pkexec.kfocus-check-crypt">
+  <action id="org.kfocus.pkexec.kfocus-crypt-util">
     <message>Authentication is required to check or change passphrase</message>
     <icon_name>kfocus-bug-wizard</icon_name>
     <defaults>
@@ -12,7 +12,7 @@
       <allow_inactive>no</allow_inactive>
       <allow_active>auth_admin_keep</allow_active>
     </defaults>
-    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/kfocus/bin/kfocus-check-crypt</annotate>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/kfocus/bin/kfocus-crypt-util</annotate>
     <annotate key="org.freedesktop.policykit.exec.allow_gui">true</annotate>
   </action>
 

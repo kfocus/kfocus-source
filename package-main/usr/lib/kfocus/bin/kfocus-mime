@@ -20,6 +20,7 @@ set -u;
 
 # app_id|cmd_str;with;args|sniff_str|pkg_str|descr_str
 # 1       2                 3         4       5
+# IMPORTANT: If sniff_str is omitted, it is set to cmd_str
 _exeLookupList=(
   'apt-rollback|konsole;-e;man;apt-rollback|apt-rollback|apt-rollback|AptRollback: Rollback System Packages'
   'audacity|audacity||audacity|Audacity: Edit Sound'
@@ -32,7 +33,7 @@ _exeLookupList=(
   'darktable|darktable||darktable|DarkTable: Edit RAW Photos'
   'discord|discord||discord|Discord: Group Chat Messenger'
   'dolphin|dolphin||dolphin|Dolphin: Manage Files'
-  'element-desktop|element-desktop||element-desktop|Element: Open-Source Instant Messaging'
+  'element-desktop|element-desktop||element-desktop,element-io-archive-keyring|Element: Open-Source Instant Messaging'
   'elisa|elisa||elisa|Elisa Music Player'
   'ffmpeg|konsole;-e;man ffmpeg|ffmpeg|ffmpeg|FFMpeg: Stream and Play Multimedia Files'
   'filezilla|filezilla||filezilla|Filezilla: Transfer Files'
@@ -45,7 +46,7 @@ _exeLookupList=(
   'gvim|gvim||vim-gtk3|Vim GUI: Edit Text With Extreme Power'
   'gwenview|gwenview||gwenview|Gwenview: Image and Document Viewer'
   'inkscape|inkscape||inkscape|Inkscape: Edit Scalable Vector Graphics'
-  'insync|insync;start||insync-dolphin|Insync: Sync Google Drive and Others'
+  'insync|insync;start||insync,insync-dolphin-kde6|Insync: Sync Google Drive and Others'
   'jekyll|konsole;-e;man jekyll|jekyll|jekyll|Jekyll: Create Static Web Sites'
   'kate|kate||kate|Kate: Edit Text with Power'
   'kde-connect|kdeconnect-app||kdeconnect|KDE Connect: Connect Smartphones to Desktop'
@@ -77,11 +78,12 @@ _exeLookupList=(
   'konsole|konsole||konsole|Konsole: Use an X Terminal Emulator'
   'krita|krita||krita|Krita: Raster Image Editor'
   'kruler|kruler||kruler|Kruler: Measure Screen Objects'
-  'libreoffice-base|libreoffice;--base||libreoffice-base|LibreOffice Database: Connect Databases'
-  'libreoffice-calc|libreoffice;--calc||libreoffice-calc|LibreOffice Calc: Create and Edit Spreadsheets'
-  'libreoffice-draw|libreoffice;--draw||libreoffice-draw|LibreOffice Drawing: Create Vector and Raster Images'
-  'libreoffice-impress|libreoffice;--impress||libreoffice-impress|LibreOffice Impress: Create and Edit Presentations'
-  'libreoffice-writer|libreoffice;--writer||libreoffice-writer|LibreOffice Writer: Word Processor'
+  # Replace LibreOffice 'cmd_str|sniff_str' with official apps (#6776)
+  'libreoffice-base|lobase||libreoffice-base|LibreOffice Database: Connect Databases'
+  'libreoffice-calc|localc||libreoffice-calc|LibreOffice Calc: Create and Edit Spreadsheets'
+  'libreoffice-draw|lodraw||libreoffice-draw|LibreOffice Drawing: Create Vector and Raster Images'
+  'libreoffice-impress|loimpress||libreoffice-impress|LibreOffice Impress: Create and Edit Presentations'
+  'libreoffice-writer|lowriter||libreoffice-writer|LibreOffice Writer: Word Processor'
   'lutris|lutris||lutris|Lutris: Play Games With Wine'
   'meld|meld||meld|Meld: Visual Difference and Merge Tool'
   'nvidia-settings|nvidia-settings||nvidia-settings|Nvidia Settings: Configure Nvidia GPUs'
@@ -108,8 +110,8 @@ _exeLookupList=(
 
   # Packages with special handlers
   'kfocus_kclean|!kfocus-kclean|/usr/bin/true|base-files|KFocus Kernel Cleaner: Remove unused and old kernel files'
-  'displaylink-driver|!displaylink-driver|displaylink-installer|displaylink-driver|DisplayLink: Driver for DisplayLink Docking Stations'
-  'docker|!docker|docker|docker-ce|Docker: Container Engine'
+  'displaylink-driver|!displaylink-driver|displaylink-installer|displaylink-driver,evdi,evdi-dkms-|DisplayLink: Driver for DisplayLink Docking Stations'
+  'docker|!docker|docker|docker-ce,docker-compose-plugin|Docker: Container Engine'
   'dropbox|!dropbox|dropbox|dropbox|Dropbox: Sync to Cloud Storage'
   'ghb|!ghb|/var/lib/flatpak/app/fr.handbrake.ghb/x86_64/stable/active/files/bin/ghb|handbrake-flathub|Handbrake: Back up encoded audio and video'
   "intellij|!intellij|$HOME/bin/jetbrains-toolbox/bin/jetbrains-toolbox|jetbrains-toolbox|IntelliJ via JetBrains Toolbox: Java IDE"
@@ -120,7 +122,7 @@ _exeLookupList=(
   'minecraft-launcher|!minecraft-launcher|/usr/bin/true|base-files|Minecraft: Launch Minecraft'
   "pycharm|!pycharm|$HOME/bin/jetbrains-toolbox/bin/jetbrains-toolbox|jetbrains-toolbox|PyCharm via JetBrains Toolbox: Python IDE"
   'simplescreenrecorder|!simplescreenrecorder|/usr/bin/true|base-files|SimpleScreenRecorder: Record Your Screen with Powerful Options'
-  'virtualbox|!virtualbox||virtualbox|VirtualBox: Run Virtual Machines'
+  'virtualbox|!virtualbox|kfocus-vbox|kfocus-vbox|KFocus Curated VirtualBox: Run Virtual Machines'
   "webstorm|!webstorm|$HOME/bin/jetbrains-toolbox/bin/jetbrains-toolbox|jetbrains-toolbox|WebStorm via JetBrains Toolbox: Web IDE"
   'zoom|!zoom||zoom|Zoom: Start and Join Video and Web Conferencing'
 
@@ -227,7 +229,6 @@ function deb_docker-ce() {
   APT_KEY_URL="https://download.docker.com/linux/ubuntu/gpg"
   APT_LIST_NAME="docker"
   APT_REPO_URL="deb [arch=${HOST_ARCH}] https://download.docker.com/linux/ubuntu ${UBUNTU_CODENAME} stable"
-  APT_EXTRA_PKGLIST=('docker-compose-plugin')
   PRETTY_NAME="Docker Engine"
   WEBSITE="https://www.docker.com/"
 }
@@ -243,7 +244,6 @@ function deb_element-desktop() {
   GPG_KEY_URL="https://packages.element.io/debian/element-io-archive-keyring.gpg"
   APT_LIST_NAME="element-io"
   APT_REPO_URL="deb [signed-by=/usr/share/keyrings/element-io-archive-keyring.gpg] https://packages.element.io/debian/ default main"
-  APT_EXTRA_PKGLIST=('element-io-archive-keyring')
   PRETTY_NAME="Element"
   WEBSITE="https://element.io/"
 }
@@ -255,7 +255,7 @@ function deb_google-chrome-stable() {
   PRETTY_NAME="Google Chrome"
   WEBSITE="https://www.google.com/chrome/"
 }
-function deb_insync-dolphin() {
+function deb_insync() {
   PRETTY_NAME="Insync"
   WEBSITE="https://www.insynchq.com/"
   CUSTOM_FUNC_NAME="_installInsyncDolphinFn"
@@ -331,8 +331,9 @@ function _makeAppListFn () {
   );
 }
 function version_deb() {
-  if _cm2ChkInstalledPkgFn "${APP}"; then
-    dpkg -s "${APP}" | grep ^Version: | cut -d' ' -f2
+  # shellcheck disable=SC2086
+  if _cm2ChkInstalledPkgFn ${PKG_LIST_STR//,/ }; then
+    dpkg -s "${PKG_LIST_STR%%,*}" | grep ^Version: | cut -d' ' -f2
   else
     echo ""
   fi
@@ -342,12 +343,13 @@ function unroll_url() {
 }
 # Extracted from validate_deb() and main
 function _readPkgRepoInfoFn () {
-  declare _pkg_name;
-  _pkg_name="${1:-}";
+  declare _pkg_list_str _pkg_name;
+  _pkg_list_str="${1:-}";
+  _pkg_name="${_pkg_list_str%%,*}";
   _makeAppListFn;
 
   export CACHE_DIR ERROR_STR HOST_CPU HOST_ARCH USER_AGENT UBUNTU_CODENAME \
-    APT_KEY_URL GPG_KEY_URL APT_LIST_NAME APT_REPO_URL APT_EXTRA_PKGLIST PPA \
+    APT_KEY_URL GPG_KEY_URL APT_LIST_NAME APT_REPO_URL PPA \
     ARCHS_SUPPORTED METHOD EULA SNAP_PKG_NAME URL VERSION_INSTALLED \
     VERSION_PUBLISHED PRETTY_NAME WEBSITE CUSTOM_FUNC_NAME FLATHUB_PKG_NAME \
     INSTALL_AS_USER;
@@ -382,7 +384,6 @@ function _readPkgRepoInfoFn () {
   GPG_KEY_URL='';
   APT_LIST_NAME='';
   APT_REPO_URL='';
-  APT_EXTRA_PKGLIST=();
   PPA='';
   ARCHS_SUPPORTED='amd64';
   METHOD='website';
@@ -400,7 +401,7 @@ function _readPkgRepoInfoFn () {
 
   # Source the variables
   if "deb_${_pkg_name}"; then
-    APP="${_pkg_name}";
+    PKG_LIST_STR="${_pkg_list_str}";
   else
     ERROR_STR="ABORT: Could not find info for |${_pkg_name}|";
     return 1;
@@ -446,11 +447,8 @@ function install_apt() {
   update_apt;
 
   # Install all packages as a group
-  if (( "${#APT_EXTRA_PKGLIST[@]}" > 0 )); then
-    _aptGetInstallUnattended "${APP}" "${APT_EXTRA_PKGLIST[@]}";
-  else
-    _aptGetInstallUnattended "${APP}";
-  fi
+  # shellcheck disable=SC2086
+  _aptGetInstallUnattended ${PKG_LIST_STR//,/ };
 }
 function _isUserInActiveGroupFn () {
   declare _group_name;
@@ -512,7 +510,8 @@ function install_deb() {
     return
   fi
 
-  if ! _cm2ChkInstalledPkgFn "${APP}"; then
+  # shellcheck disable=SC2086
+  if ! _cm2ChkInstalledPkgFn ${PKG_LIST_STR//,/ }; then
     download_deb "${URL}"
     _aptGetInstallUnattended "${CACHE_DIR}/${FILE}"
   fi
@@ -523,8 +522,9 @@ function install_deb() {
 function install_ppa() {
   if apt-add-repository -y --no-update "${PPA}"; then
     update_apt
-    if ! _cm2ChkInstalledPkgFn "${APP}"; then
-      _aptGetInstallUnattended "${APP}"
+    # shellcheck disable=SC2086
+    if ! _cm2ChkInstalledPkgFn ${PKG_LIST_STR//,/ }; then
+      _aptGetInstallUnattended ${PKG_LIST_STR//,/ };
     fi
   else
     # Remove repo if something when wrong
@@ -542,9 +542,6 @@ _installDisplaylinkDriverFn() {
   install_deb "${_url}";
 
   update_apt;
-  # Necessary to prevent an unsupported kernel from being installed!
-  _aptGetInstallUnattended 'evdi';
-
   install_apt;
 }
 ## . END _installDisplaylinkDriverFn }
@@ -663,14 +660,16 @@ _echoKeyListFn () {
 # Returns   : 0 on success, 1 on failure.
 #
 _echoInstallPromptMsgFn () {
-  declare _app_id _pkg_name _descr_str _prompt_msg _report_str;
+  declare _app_id _pkg_list_str _descr_str _prompt_msg _report_str \
+    _pretty_apt_repo_str;
 
   _app_id="${1:-}";
-  _pkg_name="${2:-}";
+  _pkg_list_str="${2:-}";
   _descr_str="${3:-Package}";
   _prompt_msg='';
 
-  if _cm2ChkPkgFn "${_pkg_name}" || [ "${METHOD:-}" = 'custom' ]; then
+  # shellcheck disable=SC2086
+  if _cm2ChkPkgFn ${_pkg_list_str//,/ } || [ "${METHOD:-}" = 'custom' ]; then
     echo -e "\n\"${_descr_str}\" is available ";
     echo -e "but it is not installed.";
     echo -e "\nInstall and start now?\n";
@@ -695,15 +694,23 @@ _echoInstallPromptMsgFn () {
   fi
 
   case "${METHOD:-}" in
-    apt)  _report_str="  APT: ${APT_REPO_URL:-}";;
-    ppa)  _report_str="  PPA: ${PPA:-}";;
-    website) _report_str="  WEB: ${URL:-}";;
+    apt)
+      # shellcheck disable=SC2001
+      if [[ "${APT_REPO_URL:-}" =~ ^([^\[]*\[[^\]]*\])\ (.*)$ ]]; then
+        _pretty_apt_repo_str="${BASH_REMATCH[1]}"$'\n'"  ${BASH_REMATCH[2]}";
+      else
+        _pretty_apt_repo_str="${APT_REPO_URL:-}";
+      fi
+      _report_str="  Repo to add: APT: ${_pretty_apt_repo_str}";
+      ;;
+    ppa)     _report_str="  Repo to add:\n  PPA: ${PPA:-}";;
+    website) _report_str="  Repo to add:\n  WEB: ${URL:-}";;
     *) echo -e "ABORT: Method '${METHOD:-}' is not supported.\n";
        return 1;;
   esac;
 
   echo -e "\n'${_descr_str}' is available."
-  echo -e "Shall we install this repo now?";
+  echo -e "Shall we add the repo, then install and start this app now?";
   echo -e "\n${_report_str}\n\n   ";
 
   if [ -n "${EULA:-}" ]; then
@@ -716,17 +723,22 @@ _echoInstallPromptMsgFn () {
 ## BEGIN _installPkgFn {
 # Purpose: Install requested package
 _installPkgFn () {
-  declare _pkg_name;
-  _pkg_name="${1:-}";
+  declare _app_id _pkg_list_str _pkg_list;
+  _app_id="${1:-}";
+
+  # Extract the package list from the app lookup table above
+  _pkg_list_str="$(IFS=$'\n'; grep -E "^${_app_id}\|" \
+    <<< "${_exeLookupList[*]}" | cut -d'|' -f4)";
+  IFS=',' read -r -a _pkg_list <<< "${_pkg_list_str}";
 
   # Install if already found in repo
-  if _cm2ChkPkgFn "${_pkg_name}"; then
-    _aptGetInstallUnattended "${_pkg_name}";
+  if _cm2ChkPkgFn "${_pkg_list[@]}"; then
+    _aptGetInstallUnattended "${_pkg_list[@]}";
     return;
   fi
 
   # Read repo info for pkg_name
-  _readPkgRepoInfoFn "${_pkg_name}";
+  _readPkgRepoInfoFn "${_pkg_list_str}";
   if [ -n "${ERROR_STR:-}" ]; then
     echo -e "${ERROR_STR:-}";
     exit 1;
@@ -810,21 +822,7 @@ EOT02
 }
 
 _handleVboxSetupFn () {
-  declare _msg0a _msg0b _msg0c _ans_str;
-
-  _msg0a="$(cat <<EOT0A
-${_cm2HtmBeginStr}
-${_cm2HtmPStr}The 'VirtualBox Extension Pack' does not appear <br>
-installed. This is required to access hardware<br>
-features like USB device integration.</p>
-
-${_cm2HtmPStr}To install the extension pack now, open a <br>
-terminal and run the following:</p>
-
-${_cm2HtmPStr}<code>sudo apt install virtualbox-ext-pack</code><br></p>
-${_cm2HtmEndStr}
-EOT0A
-  )";
+  declare _msg0b _msg0c _ans_str;
 
   _msg0b="$(cat <<EOT0B
 ${_cm2HtmBeginStr}
@@ -844,18 +842,12 @@ ${_cm2HtmPStr}VirtualBox is installed, and the user <br>
 '${_userName}' is in the 'vboxusers' group. But that<br>
 group is not active.</p>
 
-${_cm2HtmPStr}Please log out and back in to activate <br>
-the 'vboxusers' group so you can use <br>
-more VirtualBox features.</p>
+${_cm2HtmPStr}Please reboot to activate the 'vboxusers' <br>
+group so VirtualBox can list USB devices <br>
+and provide other features.</p>
 ${_cm2HtmEndStr}
 EOT0C
   )";
-
-  if _cm2ChkInstalledPkgFn 'virtualbox-ext-pack'; then
-    _cm2EchoFn 'VirtualBox Extension Pack installed';
-  else
-    _promptFn "${_msg0a}";
-  fi
 
   if _isUserInGroupFn 'vboxusers'; then
     _cm2EchoFn "User '${_userName}' is in 'vboxusers' group";
@@ -978,7 +970,7 @@ EOT
 
     virtualbox)
       _handleVboxSetupFn;
-      _cmd_str='virtualbox';
+      _cmd_str='kfocus-vbox';
       ;;
 
     zoom)
@@ -1156,7 +1148,7 @@ EOT
 #
 _runAppFn () {
   declare _arg1_str _arg2_str _arg_app_id _do_report        \
-    _prompt_msg _pkg_name _line_str _bit_list _app_id       \
+    _prompt_msg _pkg_list_str _line_str _bit_list _app_id   \
     _full_cmd_str _sniff_str _descr _cmd_str _do_handler    \
     _arg_list _report_str _sniff_exe _app_exe               \
     _install_prompt_msg  _ans_str _exit_str _idx _reentrant_cmd_list;
@@ -1178,7 +1170,7 @@ _runAppFn () {
     exit 1;
   fi
 
-  _pkg_name='';
+  _pkg_list_str='';
   _line_str="$(
     IFS=$'\n'; grep -E "^${_arg_app_id}\|" <<< "${_exeLookupList[*]}"
   )";
@@ -1193,7 +1185,7 @@ _runAppFn () {
   _app_id="${_bit_list[0]}";
   _full_cmd_str="${_bit_list[1]}";
   _sniff_str="${_bit_list[2]}";
-  _pkg_name="${_bit_list[3]}";
+  _pkg_list_str="${_bit_list[3]}";
   _descr="${_bit_list[4]}";
 
   # Split _cmd_str, _arg_list from _full_cmd_str
@@ -1213,7 +1205,7 @@ _runAppFn () {
 
   if [ "${_do_report}" = 'y' ]; then
     _report_str="${_app_id}|${_full_cmd_str}|${_sniff_str}"
-    _report_str+="|${_pkg_name}|${_descr}";
+    _report_str+="|${_pkg_list_str}|${_descr}";
     if [ "${_do_handler}" = 'y' ]; then
       _report_str+='|Special handler expected|';
     fi
@@ -1222,7 +1214,7 @@ _runAppFn () {
   fi
 
   # Exit if pkg_name is not in the table
-  if [ -z "${_pkg_name}" ]; then
+  if [ -z "${_pkg_list_str}" ]; then
     _prompt_msg="Sorry, |${_arg_app_id}| is not supported";
     _promptFn "${_prompt_msg}";
     exit 1;
@@ -1241,9 +1233,9 @@ _runAppFn () {
     # Try to install the package using (may install repository too)
     if [ ! -x "${_sniff_exe}" ] && [ "${_idx}" = '0' ]; then
       # TODO 2022-05-05 TEPID msm: Verify package comes from desired upstream repo
-      _readPkgRepoInfoFn "${_pkg_name}";
+      _readPkgRepoInfoFn "${_pkg_list_str}";
       if _install_prompt_msg="$(
-        _echoInstallPromptMsgFn "${_app_id}" "${_pkg_name}" "${_descr}"
+        _echoInstallPromptMsgFn "${_app_id}" "${_pkg_list_str}" "${_descr}"
         )"; then
         _ans_str="$(
           _cm2PromptUserFn -i "${_iconStr}" "${_install_prompt_msg:-}" \
@@ -1261,9 +1253,20 @@ _runAppFn () {
           _reentrant_cmd_list=();
           if [ "${INSTALL_AS_USER:-}" = 'y' ]; then
             _reentrant_cmd_list+=( 'AS_USER' );
+          else
+            # Two polkit prompts cannot appear at the same time.
+            if pgrep 'polkit-agent-he' >/dev/null 2>&1; then
+              _prompt_msg="Another application is waiting for ";
+              _prompt_msg+="authorization. &nbsp; &nbsp; &nbsp; <br>";
+              _prompt_msg+="Accept or cancel that application's prompt ";
+              _prompt_msg+="first,<br>";
+              _prompt_msg+="then try again.";
+              _promptFn "${_prompt_msg}";
+              exit 1;
+            fi
           fi
           _reentrant_cmd_list+=(
-            "Installing ${_pkg_name}" "${_binName}" '-i' "${_pkg_name}"
+            "Installing ${_app_id}" "${_binName}" '-i' "${_app_id}"
           );
           if _exit_str="$(_cm2RunLongCmdFn \
               "${_reentrant_cmd_list[@]}")"; then continue;

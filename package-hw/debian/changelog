@@ -1,3 +1,35 @@
+kfocus-hw (26.04.8) resolute; urgency=medium
+
+  [ Michael S. Mikowski ]
+  * Add help about Fn + F2 disabling Meta key, ir15g3 only (#7069)
+    - kfocus-hints/unique/ir14g3/00_badge.png
+    - kfocus-hints/unique/ir14g3/02_system.png
+
+ -- Michael S. Mikowski <support@kfocus.org>  Thu, 17 Dec 2026 11:34:47 -0500
+
+kfocus-hw (26.04.7) resolute; urgency=medium
+
+  [ Aaron Rainbolt ]
+  * debian/postinst: Improve console-setup for all models (#7053)
+    * conf/etc_default_console-setup: Replace with hidpi-etc_default_console-setup
+    * conf/lodpi-etc_default_console-setup: Add for lodpi models
+
+  [ Michael S. Mikowski ]
+  * debian/postinst: Link ir14g3 module conf to prevent HDMI crackle (#7052)
+  * conf/ir1xg3-etc_modprobe.d_kfocus.conf: Add Ir14g3 module conf (#7052)
+
+ -- Michael S. Mikowski <support@kfocus.org>  Tue, 15 Dec 2026 19:22:17 -0500
+
+kfocus-hw (26.04.6) resolute; urgency=medium
+
+  * postinst: initramfs-tools/modules: Enable i915 module for for models that
+    need it to show undistorted boot splash: nxg1-3, irX1-3 (#6410)
+  * debian/postinst: Add _setInitramfsGfxModulesFn to toggle modules in
+    /etc/initramfs-tools/modules (#6034)
+  * debian/postinst: Add directive to run functions with symlinks (#6034)
+
+ -- Aaron Rainbolt <arainbolt@kfocus.org>  Wed, 02 Dec 2026 12:46:36 -0600
+
 kfocus-hw (26.04.5) resolute; urgency=medium
 
   * postinst: Force a reconfigure for hardware on arg1 systems if

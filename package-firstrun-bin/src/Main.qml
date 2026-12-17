@@ -1034,12 +1034,12 @@ Kirigami.ApplicationWindow {
               + '3.<br></p>'
 
               + '<p>' + ding02Str
-              + '<b>If you have a WiFi adaptor</b>, you should see a “network '
-              + 'button” like this in the system tray.<br></p>'
+              + '<b>If you have a Wi-Fi adaptor</b>, you should see a '
+              + '“network button” like this in the system tray.<br></p>'
 
               + '<p>' + ding03Str
               + '<b>Click the “network button”</b> to see a list of '
-              + 'connections. Then click on connect and enter your'
+              + 'connections. Then click on connect and enter your '
               + 'password if required.<br></p>'
 
               + '<p><b>If you cannot connect, click “No Thanks”</b> to '
@@ -1132,7 +1132,7 @@ Kirigami.ApplicationWindow {
               + 'your '
               + getCryptDiskTextFn( 'disk\'s passphrase',
                   systemDataMap.cryptDiskList)
-              + ' for security, click “Try Again.”.</p>'
+              + ' for security, click “Try Again.”</p>'
               ;
             interActionButton.text      = 'Try Again';
             interActionButton.icon.name = 'arrow-right';
@@ -1165,9 +1165,9 @@ Kirigami.ApplicationWindow {
                   defaultCryptList)
               + ' using the default passphrase</b>. This is insecure, '
               + 'and we recommend you use the form below to change it '
-              + 'to a unique passphrase. <b>IMPORTANT:</b> All disks using '
-              + 'the default passphrase will be changed to use the new '
-              + 'passphrase.</p>'
+              + 'to a unique passphrase. <b>IMPORTANT:</b> All attached '
+              + 'disks using the default passphrase, including USB disks, '
+              + 'will be changed to use the new passphrase.</p>'
               ;
             cryptSecondaryText.text
               = '<p><b>Please keep a copy of '
@@ -1222,6 +1222,36 @@ Kirigami.ApplicationWindow {
             interActionButton.icon.name = 'arrow-right';
             interSkipButton.text        = 'No Thanks';
             interImageList              = [ 'locked.svg' ];
+            actionName                  = 'retryCrypt';
+            regenUiFn( interTemplatePage, false );
+            break;
+
+        case 'diskPassphraseChangeErrorItem':
+            initPageFn([
+              headerHighlightRect, interTopHeading,
+              instructionsText,    pictureColumn,
+              interActionButton,   interSkipButton
+            ]);
+
+            pageTitleText             = getCryptDiskTextFn('Disk Passphrase',
+                                          systemDataMap.cryptDiskList);
+            pageTitleImage            = imgDir + 'encrypted_drive.svg';
+            headerHighlightRect.color = '#ff9900';
+            interTopHeading.text
+              = 'Error Changing Disk Passphrase';
+            instructionsText.text
+              = '<p><b>An error occurred while changing disk '
+              + 'passphrases</b>. This may be the result of the system being '
+              + 'configured improperly. See below for details.<br></p>'
+
+              + '<p style="font-family: monospace">'
+              + handleCryptoChangeEngine.stdout.replace(/\n/g, "<br>")
+              + '</p>'
+              ;
+            interActionButton.text      = 'Try Again';
+            interActionButton.icon.name = 'arrow-right';
+            interSkipButton.text        = 'No Thanks';
+            interImageList              = [ 'exclamation.svg' ];
             actionName                  = 'retryCrypt';
             regenUiFn( interTemplatePage, false );
             break;
@@ -1353,8 +1383,9 @@ Kirigami.ApplicationWindow {
             cryptInstructionsText.text
               = '<p><b>Please enter the old passphrase of the disk(s) you want '
               + 'to modify</b>. Then provide the passphrase you would like '
-              + 'to use instead. <b>All disks using the specified old '
-              + 'passphrase will be modified to use the new one.</p>'
+              + 'to use instead. <b>IMPORTANT:</b> All attached disks using '
+              + 'the specified old passphrase, including USB disks, will be '
+              + 'modified to use the new one.</p>'
               ;
             cryptSecondaryText.text
               = '<p><b>Please keep a copy of '
@@ -1383,14 +1414,12 @@ Kirigami.ApplicationWindow {
             pageTitleText   = 'Extra Software';
             topImage.source = imgDir + 'extra_software.svg';
             topHeading.text
-              = 'Install MS Fonts, VirtualBox Extensions, and More';
+              = 'Install MS Fonts, DVD Support, and More';
             primaryText.text
               = '<p><b>Some software is restricted</b>, '
               + 'meaning you have to approve certain agreements before '
               + 'you install it. We recommend you at least install the '
-              + 'MS fonts to assist in compatibility. If you use '
-              + 'VirtualBox, we also recommend adding the VirtualBox '
-              + 'Extension Pack.<br></p>'
+              + 'MS fonts to assist in compatibility.<br></p>'
 
               + '<p><b>You may always revisit this later</b> using Start '
               + 'Menu &gt; Kubuntu Focus Tools &gt; Extra Software Installer.</p>'
@@ -1678,7 +1707,7 @@ Kirigami.ApplicationWindow {
               = '<p><b>Thunderbird is a fast, convenient, and powerful email '
               + 'client</b>. It provides privacy and security features not '
               + 'generally found in webmail systems, and works with many '
-              + 'email providers such as GMail and Yahoo. It can be used '
+              + 'email providers such as Gmail and Yahoo. It can be used '
               + 'with multiple email accounts at once, letting you see '
               + 'all your mail in one place.<br></p>'
 
@@ -2167,6 +2196,8 @@ Kirigami.ApplicationWindow {
         onAppExited : {
             if ( exitCode === 127 ) {
                 switchPageFn( 'pkexecDeclineCryptChangeItem' );
+            } else if ( exitCode == 101 ) {
+                switchPageFn( 'diskPassphraseChangeErrorItem' );
             } else {
                 let stdout_list = stdout.split('\n').slice(0, -1);
                 if ( cryptChangeMode === 'changeCrypt' ) {
@@ -2235,9 +2266,25 @@ Kirigami.ApplicationWindow {
     // Used for shell commands that don't require a callback
     ShellEngine { id : exeRun }
 
+    // BEGIN getKbLayoutFn
+    // Purpose : Get the active keyboard layout from Plasma
+    function getKbLayoutFn () {
+      do {
+        exeRun.execSync(
+          'source /usr/lib/kfocus/lib/common.2.source; '
+          + '_cm2EchoPlasmaKbLayoutFn'
+        );
+        if ( exeRun.exitCode === 1 ) { return false; }
+      } while ( exeRun.exitCode === 2 );
+      return exeRun.stdout.trim();
+    }
+    // . END getKbLayoutFn
+
     // BEGIN takeActionFn
     // Purpose : Provide controls for click handlers and other events
     function takeActionFn () {
+        let kb_layout = "";
+
         switch ( actionName ) {
         case 'nextPage':
             gotoNextPageFn();
@@ -2261,7 +2308,7 @@ Kirigami.ApplicationWindow {
             handleDefaultCryptListEngine.exec(
               'pkexec '
               + systemDataMap.binDir
-              + '/kfocus-check-crypt -c ' );
+              + '/kfocus-crypt-util -c ' );
             switchPageFn( 'diskPassphraseCheckerItem' );
             break;
 
@@ -2274,13 +2321,17 @@ Kirigami.ApplicationWindow {
                     cryptErrorMessage.text
                       = 'No passphrase was entered. Please try again.';
                     cryptErrorMessage.visible = true;
+                } else if ( ( kb_layout = getKbLayoutFn() ) == "" ) {
+                    cryptErrorMessage.text
+                      = 'The keyboard layout could not be determined. Please try again.';
+                    cryptErrorMessage.visible = true;
                 } else {
                     handleCryptoChangeEngine.exec(
                       'pkexec '
                       + systemDataMap.binDir
-                      + '/kfocus-check-crypt -m '
-                      + defaultCryptList.join(' '),
-                      newPassphraseBox.text + '\n' );
+                      + '/kfocus-crypt-util -m '
+                      + defaultCryptList.join(' ') + ' 2>&1',
+                      newPassphraseBox.text + '\n' + kb_layout + '\n' );
                     switchPageFn( 'diskPassphraseChangeInProgressItem' );
                 }
             } else {
@@ -2316,15 +2367,21 @@ Kirigami.ApplicationWindow {
                     cryptErrorMessage.text
                       = 'The old passphrase was not entered. Please try again.';
                     cryptErrorMessage.visible = true;
+                } else if ( ( kb_layout = getKbLayoutFn() ) == "" ) {
+                    cryptErrorMessage.text
+                      = 'The keyboard layout could not be determined. Please try again.';
+                    cryptErrorMessage.visible = true;
                 } else {
                     handleCryptoChangeEngine.exec(
                       'pkexec '
                       + systemDataMap.binDir
-                      + '/kfocus-check-crypt -r '
-                      + systemDataMap.cryptDiskList.join(' '),
+                      + '/kfocus-crypt-util -r '
+                      + systemDataMap.cryptDiskList.join(' ') + ' 2>&1',
                       oldPassphraseBox.text
                       + '\n'
                       + newPassphraseBox.text
+                      + '\n'
+                      + kb_layout
                       + '\n' );
                     switchPageFn( 'diskPassphraseChangeInProgressItem' );
                 }

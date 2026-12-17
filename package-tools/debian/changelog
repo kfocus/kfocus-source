@@ -1,8 +1,22 @@
-kfocus-tools (26.04.7~beta1) resolute; urgency=medium
+kfocus-tools (26.04.8) resolute; urgency=medium
 
-  * kfocus-conda: Forward-port improvements from Noble (#6936)
+  [ Michael S. Mikowski ]
+  * kfocus-kb-color: Improved messages for ir14, ir16 and other systems
+    with white keyboard backlights (#6034)
 
- -- Aaron Rainbolt <arainbolt@kfocus.org>  Mon, 19 Oct 2026 14:51:17 -0500
+ -- Michael S. Mikowski <support@kfocus.org>  Tue, 15 Dec 2026 19:29:00 -0500
+
+kfocus-tools (26.04.7) resolute; urgency=medium
+
+  * control: Remove kfocus-eth-yt6801 from kfocus-tools-ir1xg3 as this is now
+    built in to the kernel (#6034)
+  * kfocus-conda: Update TensorFlow 2.21.0+ to recognize GPU, cache (#6953)
+  * kfocus-conda: Offer CUDA, cuDNN, and TensorRT separately (#6953)
+  * kfocus-conda: Install the full version of TensorRT (#6953)
+  * kfocus-conda: Remove deprecated TensorFlow AI benchmark routines (#6953)
+  * kfocus-conda: Add warning to not install Debian CUDA packages (#6953)
+
+ -- Aaron Rainbolt <arainbolt@kfocus.org>  Wed, 02 Dec 2026 13:41:43 -0600
 
 kfocus-tools (26.04.6) resolute; urgency=medium
 

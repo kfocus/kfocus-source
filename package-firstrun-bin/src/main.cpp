@@ -92,7 +92,7 @@ int main(int argc, char *argv[])
 
   // Late system info gathering
   int encryptedDiskFinderExitCode = earlyEngine.execSync(
-    dat.binDir() + QStringLiteral("/kfocus-check-crypt -q")
+    dat.binDir() + QStringLiteral("/kfocus-crypt-util -q")
   );
   if (encryptedDiskFinderExitCode != 0) {
     qWarning() << "Abort: Failed to search for encrypted disks.";

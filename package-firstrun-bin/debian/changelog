@@ -1,3 +1,30 @@
+kfocus-firstrun-bin (26.04.5) resolute; urgency=medium
+
+  [ Aaron Rainbolt ]
+  * src/Main.qml: (#7053)
+    - Clarify that all attached encrypted disks are attempted
+    - Add improved error handling dialog with try-again option
+    - Get kbd layout for updating initramfs and passphrase
+    - Update calls to kfocus-check-crypt for kbd layout
+  * kfocus-crypt-util: Was kfocus-check-crypt (#7053)
+    - Add capability to update initramfs with current keyboard layout
+
+  [ Michael S. Mikowski ]
+  * Move from kfocus-main: (#7053)
+    - RENAME usr/share/polkit-1/action/org.kfocus.pkexec.kfocus-check-crypt
+    - TO usr/share/polkit-1/action/org.kfocus.pkexec.kfocus-crypt-util
+    - Refactor for renamed kfocus-crypt-util: src/main.cpp, src/Main.qml
+  * kfocus-firstrun-bin.install: Install kfocus-crypt-util, pkexec
+  * kfocus-crypt-util: Extend to support keyboard layout in initramfs (#7053)
+
+ -- Michael S. Mikowski <support@kfocus.org>  Tue, 15 Dec 2026 19:20:13 -0500
+
+kfocus-firstrun-bin (26.04.4) resolute; urgency=medium
+
+  * Main.qml: Remove mentions of the VirtualBox Extension Pack (#6952)
+
+ -- Aaron Rainbolt <arainbolt@kfocus.org>  Wed, 02 Dec 2026 12:46:07 -0600
+
 kfocus-firstrun-bin (26.04.3) resolute; urgency=medium
 
   * Main.qml: Detect and report automatic snapshot state on the System

@@ -102,6 +102,11 @@ _setPowerProfileFn () {
   if [ "${_is_on_ac}" = 'y' ]; then
     _target_key='balanced';
     _msg+='AC power';
+    # We used to bump ir14g3 to performance on AC, but fan
+    # noise and consistency made us revert (#6304)
+    # if [ "$(_cm2EchoModelStrFn 'code')" = 'ir14g3' ]; then
+    #  _target_key='performance';
+    # fi
   else
     _target_key='power-saver';
     _msg+='Battery power';

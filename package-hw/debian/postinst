@@ -8,8 +8,6 @@
 # (1) Any X11 configs are unsupported. These are removed over concern with
 #    conflicts with XWayland (#6563)
 #
-## TODO: Move to tested userspace after expect results verified
-#
 set -e;
 
 ## BEGIN Declare common.2.source symbols {
@@ -39,8 +37,64 @@ _cmXChkInstalledPkgFn () {
   if grep -qE '^.i ' <<< "${_status_str}"; then return 0; fi
   return 1;
 }
+_cmXToggleFileStr () {
+  declare _key _file _str _find_rx _repl_rx;
+  _key="${1:-}"; _file="${2:-}"; _str="${3:-}";
 
+  # Validate arguments
+  if [[ ! "${_key}" =~ ^(on|off)$ || -z "${_file}" || -z "${_str}" ]]; then
+    _cmXWarnStrFn "Usage: _cmXToggleFileStrFn <file> <on|off> <str>";
+    return 1;
+  fi
+
+  # If the file does not exist, create it
+  #   Also Ensure the target is a writable regular file
+  if [[ ! -e "${_file}" ]]; then touch -- "${_file}" || return 1; fi
+  if [[ ! -f "${_file}" || ! -w "${_file}" ]]; then return 1; fi
+
+  # Escape regex metacharacters and the '|' delimiter for safe sed matching
+  # Escape '&', '\', and '|' for safe sed replacement string
+  _find_rx="$(printf '%s' "${_str}" | sed -e 's/[.[\*^$|]/\\&/g')";
+  _repl_rx="$(printf '%s' "${_str}" | sed -e 's/[&\|]/\\&/g')";
+
+  # Replace standalone line matching "${_str}" with "# ${_str}".
+  #   Lines already matching "# ${_str}" or anything else are untouched.
+  if [[ "${_key}" == "off" ]]; then
+    sed -i -E "s|^[[:blank:]]*${_find_rx}[[:blank:]]*$|# ${_repl_rx}|" \
+      -- "${_file}" || return 1;
+  # Replace standalone line matching "# ${_str}" with "${_str}"
+  else
+    sed -i -E "s|^[[:blank:]]*#[[:blank:]]+${_find_rx}[[:blank:]]*$|${_repl_rx}|" \
+      -- "${_file}" || return 1;
+    # Append
+    # 4.c: If neither '<target>' nor '# <target>' exists on its own line, append '<target>'
+    if ! grep -Eq "^[[:blank:]]*(#[[:blank:]]+)?${_find_rx}[[:blank:]]*$" \
+      -- "${_file}"; then
+      printf '%s\n' "${_str}" >> "${_file}" || return 1;
+    fi
+  fi
+  return 0;
+}
 ## . END Declare common.2.source symbols }
+
+## BEGIN _setInitramfsGfxModulesFn {
+# Purpose: Set all modules in /etc/initramfs-tools/modules
+#   specified, and unset in _initramfsGfxModuleList that are not.
+#
+_setInitramfsGfxModulesFn () {
+  declare _arg_mod_list _mod_key _toggle_key;
+  _arg_mod_list=("$@");
+  for _mod_key in "${_initramfsGfxModuleList[@]}"; do
+    # shellcheck disable=SC2076
+    if [[ " ${_arg_mod_list[*]} " =~ " ${_mod_key} " ]]; then
+      _toggle_key='on';
+    else
+      _toggle_key='off';
+    fi
+    _cmXToggleFileStr "${_toggle_key}" "${_initramfsModFile}" "${_mod_key}";
+  done
+}
+## . END _setInitramfsGfxModulesFn }
 
 ## BEGIN _supplementXdgConfigsFn {
 # Purpose: Set UX defaults in XDG_CONFIG_DIR kfocus/kf5-settings
@@ -77,8 +131,10 @@ _supplementXdgConfigsFn () {
 _handle_defaultFn () {
   # target |  source | do_file_backup
   _symlinkTable+=(
-    # Clear bigger tty fonts for the HiDPI screen
-    '/etc/default/console-setup|'
+    # Disable mods from _initramfsGfxModuleList in /etc/initramfs-tools/modules
+    '_setInitramfsGfxModulesFn|'
+    # Reset tty settings for low-DPI screen
+    '/etc/default/console-setup|/usr/lib/kfocus/conf/lodpi-etc_default_console-setup|y'
     # Add   boot params
     '/etc/default/grub.d/kfocus.cfg|/usr/lib/kfocus/conf/dflt-etc_default_grub.d_kfocus.cfg'
     # Clear initramfs config
@@ -108,8 +164,10 @@ _handle_defaultFn () {
 #
 _handle_genericFn () {
   _symlinkTable+=(
-    # Clear bigger tty fonts for the HiDPI screen
-    '/etc/default/console-setup|'
+    # Disable mods from _initramfsGfxModuleList in /etc/initramfs-tools/modules
+    '_setInitramfsGfxModulesFn|'
+    # Reset tty settings for low-DPI screen
+    '/etc/default/console-setup|/usr/lib/kfocus/conf/lodpi-etc_default_console-setup|y'
     # Clear boot params
     '/etc/default/grub.d/kfocus.cfg|'
     # Clear initramfs config
@@ -139,8 +197,10 @@ _handle_genericFn () {
 #
 _handle_xeg2Fn () {
   _symlinkTable+=(
-    # Clear bigger tty fonts for the HiDPI screen
-    '/etc/default/console-setup|'
+    # Disable mods from _initramfsGfxModuleList in /etc/initramfs-tools/modules
+    '_setInitramfsGfxModulesFn|'
+    # Reset tty settings for low-DPI screen
+    '/etc/default/console-setup|/usr/lib/kfocus/conf/lodpi-etc_default_console-setup|y'
     # Add   boot params for to minimize flicker
     '/etc/default/grub.d/kfocus.cfg|/usr/lib/kfocus/conf/m2g4-etc_default_grub.d_kfocus.cfg'
     # Clear initramfs config
@@ -170,8 +230,10 @@ _handle_xeg2Fn () {
 #
 _handle_xeg3Fn () {
   _symlinkTable+=(
-    # Clear bigger tty fonts for the HiDPI screen
-    '/etc/default/console-setup|'
+    # Disable mods from _initramfsGfxModuleList in /etc/initramfs-tools/modules
+    '_setInitramfsGfxModulesFn|'
+    # Reset tty settings for low-DPI screen
+    '/etc/default/console-setup|/usr/lib/kfocus/conf/lodpi-etc_default_console-setup|y'
     # Add   boot params for to minimize flicker
     '/etc/default/grub.d/kfocus.cfg|/usr/lib/kfocus/conf/xeg3-etc_default_grub.d_kfocus.cfg'
     # Clear initramfs config
@@ -201,8 +263,10 @@ _handle_xeg3Fn () {
 #
 _handle_arg1Fn () {
   _symlinkTable+=(
+    # Disable mods from _initramfsGfxModuleList in /etc/initramfs-tools/modules
+    '_setInitramfsGfxModulesFn|'
     # Add   bigger tty fonts for the HiDPI screen
-    '/etc/default/console-setup|/usr/lib/kfocus/conf/etc_default_console-setup|y'
+    '/etc/default/console-setup|/usr/lib/kfocus/conf/hidpi-etc_default_console-setup|y'
     # Add   boot params for to minimize flicker
     '/etc/default/grub.d/kfocus.cfg|/usr/lib/kfocus/conf/arg1-etc_default_grub.d_kfocus.cfg'
     # Clear initramfs config
@@ -239,11 +303,13 @@ _handle_arg1Fn () {
 #
 _handle_ir14g1Fn () {
   _symlinkTable+=(
+    # Enable i915  from _initramfsGfxModuleList in /etc/initramfs-tools/modules
+    '_setInitramfsGfxModulesFn|i915'
     # Add   bigger tty fonts for the HiDPI screen
-    '/etc/default/console-setup|/usr/lib/kfocus/conf/etc_default_console-setup|y'
+    '/etc/default/console-setup|/usr/lib/kfocus/conf/hidpi-etc_default_console-setup|y'
     # Add   boot params to minimize flicker
     '/etc/default/grub.d/kfocus.cfg|/usr/lib/kfocus/conf/ir14g1-etc_default_grub.d_kfocus.cfg'
-    # Add   No-op config that was once used to minimize intramfs size
+    # Add   No-op config that was once used to minimize initramfs size
     '/etc/initramfs-tools/conf.d/kfocus.conf|/usr/lib/kfocus/conf/nxg1-etc_initramfs-tools_conf.d_kfocus.conf'
     # Clear any general module configs such as sound, nv-power, sound-pop fix
     '/etc/modprobe.d/kfocus.conf|'
@@ -271,11 +337,13 @@ _handle_ir14g1Fn () {
 #
 _handle_ir1Xg2Fn () {
   _symlinkTable+=(
+    # Enable i915  from _initramfsGfxModuleList in /etc/initramfs-tools/modules
+    '_setInitramfsGfxModulesFn|i915'
     # Add   bigger tty fonts for the HiDPI screen
-    '/etc/default/console-setup|/usr/lib/kfocus/conf/etc_default_console-setup|y'
+    '/etc/default/console-setup|/usr/lib/kfocus/conf/hidpi-etc_default_console-setup|y'
     # Add   boot params to minimize flicker
     '/etc/default/grub.d/kfocus.cfg|/usr/lib/kfocus/conf/ir1xg2-etc_default_grub.d_kfocus.cfg'
-    # Add   No-op config that was once used to minimize intramfs size
+    # Add   No-op config that was once used to minimize initramfs size
     '/etc/initramfs-tools/conf.d/kfocus.conf|/usr/lib/kfocus/conf/nxg1-etc_initramfs-tools_conf.d_kfocus.conf'
     # Clear any general module configs such as sound, nv-power, sound-pop fix
     '/etc/modprobe.d/kfocus.conf|'
@@ -303,14 +371,16 @@ _handle_ir1Xg2Fn () {
 #
 _handle_ir1Xg3Fn () {
   _symlinkTable+=(
+    # Enable i915  from _initramfsGfxModuleList in /etc/initramfs-tools/modules
+    '_setInitramfsGfxModulesFn|i915'
     # Add   bigger tty fonts for the HiDPI screen
-    '/etc/default/console-setup|/usr/lib/kfocus/conf/etc_default_console-setup|y'
+    '/etc/default/console-setup|/usr/lib/kfocus/conf/hidpi-etc_default_console-setup|y'
     # Add   boot params to use deep sleep
     '/etc/default/grub.d/kfocus.cfg|/usr/lib/kfocus/conf/ir1xg3-etc_default_grub.d_kfocus.cfg'
     # Clear initramfs config
     '/etc/initramfs-tools/conf.d/kfocus.conf|'
-    # Clear any general module configs such as sound, nv-power, sound-pop fix
-    '/etc/modprobe.d/kfocus.conf|'
+    # Add   general module configs such as sound, nv-power, sound-pop
+    '/etc/modprobe.d/kfocus.conf|/usr/lib/kfocus/conf/ir1xg3-etc_modprobe.d_kfocus.conf'
     # Clear a list of modules to load on boot such as keyboard, fan on M/XE
     '/etc/modules-load.d/kfocus.conf|'
     # Clear a sleep script which toggles xhci and pstate management
@@ -339,8 +409,10 @@ _handle_m2g4Fn () {
       systemd-backlight@backlight:nvidia_0.service >/dev/null;
   fi
   _symlinkTable+=(
+    # Disable mods from _initramfsGfxModuleList in /etc/initramfs-tools/modules
+    '_setInitramfsGfxModulesFn|'
     # Add   bigger tty fonts for the HiDPI screen
-    '/etc/default/console-setup|/usr/lib/kfocus/conf/etc_default_console-setup|y'
+    '/etc/default/console-setup|/usr/lib/kfocus/conf/hidpi-etc_default_console-setup|y'
     # Add   boot params for m2g4
     '/etc/default/grub.d/kfocus.cfg|/usr/lib/kfocus/conf/m2g4-etc_default_grub.d_kfocus.cfg'
     # Clear initramfs config
@@ -376,8 +448,10 @@ _handle_m2g5Fn () {
       systemd-backlight@backlight:nvidia_0.service >/dev/null;
   fi
   _symlinkTable+=(
+    # Disable mods from _initramfsGfxModuleList in /etc/initramfs-tools/modules
+    '_setInitramfsGfxModulesFn|'
     # Add   bigger tty fonts for the HiDPI screen
-    '/etc/default/console-setup|/usr/lib/kfocus/conf/etc_default_console-setup|y'
+    '/etc/default/console-setup|/usr/lib/kfocus/conf/hidpi-etc_default_console-setup|y'
     # Add   boot params for m2g5
     '/etc/default/grub.d/kfocus.cfg|/usr/lib/kfocus/conf/m2g5-etc_default_grub.d_kfocus.cfg'
     # Clear initramfs config
@@ -387,7 +461,6 @@ _handle_m2g5Fn () {
     # Add   a list of modules to load on boot such as keyboard, fan on M/XE
     '/etc/modules-load.d/kfocus.conf|/usr/lib/kfocus/conf/etc_modules-load.d_kfocus.conf'
     # Add   a sleep script which toggles xhci and pstate management
-
     '/usr/lib/systemd/system-sleep/zsleep-kfocus|/usr/lib/kfocus/conf/usr_lib_systemd_system-sleep_zsleep-kfocus'
     # Clear any X11 trackpad config (1)
     #   WAS /usr/lib/kfocus/conf/m2g5-usr_share_X11_xorg.conf.d_80-kfocus.conf
@@ -427,8 +500,10 @@ _handle_zrg1Fn () {
       systemd-backlight@backlight:nvidia_0.service >/dev/null;
   fi
   _symlinkTable+=(
+    # Disable mods from _initramfsGfxModuleList in /etc/initramfs-tools/modules
+    '_setInitramfsGfxModulesFn|'
     # Add   bigger tty fonts for the HiDPI screen
-    '/etc/default/console-setup|/usr/lib/kfocus/conf/etc_default_console-setup|y'
+    '/etc/default/console-setup|/usr/lib/kfocus/conf/hidpi-etc_default_console-setup|y'
     # Add   boot params
     '/etc/default/grub.d/kfocus.cfg|/usr/lib/kfocus/conf/m2g6-etc_default_grub.d_kfocus.cfg'
     # Clear initramfs config
@@ -463,8 +538,10 @@ _handle_m2g6Fn () {
       systemd-backlight@backlight:nvidia_0.service >/dev/null;
   fi
   _symlinkTable+=(
+    # Disable mods from _initramfsGfxModuleList in /etc/initramfs-tools/modules
+    '_setInitramfsGfxModulesFn|'
     # Add   bigger tty fonts for the HiDPI screen
-    '/etc/default/console-setup|/usr/lib/kfocus/conf/etc_default_console-setup|y'
+    '/etc/default/console-setup|/usr/lib/kfocus/conf/hidpi-etc_default_console-setup|y'
     # Add   boot params
     '/etc/default/grub.d/kfocus.cfg|/usr/lib/kfocus/conf/m2g6-etc_default_grub.d_kfocus.cfg'
     # Clear initramfs config
@@ -495,11 +572,13 @@ _handle_m2g6Fn () {
 #
 _handle_nxg1Fn () {
   _symlinkTable+=(
-    # Clear bigger tty fonts for the HiDPI screen
-    '/etc/default/console-setup|'
+    # Enable i915  from _initramfsGfxModuleList in /etc/initramfs-tools/modules
+    '_setInitramfsGfxModulesFn|i915'
+    # Reset tty settings for low-DPI screen
+    '/etc/default/console-setup|/usr/lib/kfocus/conf/lodpi-etc_default_console-setup|y'
     # Add   boot param to prevent flicker
     '/etc/default/grub.d/kfocus.cfg|/usr/lib/kfocus/conf/nxg1-etc_default_grub.d_kfocus.cfg'
-    # Add   No-op config that was once used to minimize intramfs size
+    # Add   No-op config that was once used to minimize initramfs size
     '/etc/initramfs-tools/conf.d/kfocus.conf|/usr/lib/kfocus/conf/nxg1-etc_initramfs-tools_conf.d_kfocus.conf'
     # Add   general module configs such as sound, nv-power, sound-pop
     '/etc/modprobe.d/kfocus.conf|/usr/lib/kfocus/conf/nxg1-etc_modprobe.d_kfocus.conf'
@@ -525,8 +604,10 @@ _handle_nxg1Fn () {
 #
 _handle_otherFn () {
   _symlinkTable+=(
-    # Clear bigger tty fonts for the HiDPI screen
-    '/etc/default/console-setup|'
+    # Disable mods from _initramfsGfxModuleList in /etc/initramfs-tools/modules
+    '_setInitramfsGfxModulesFn|'
+    # Reset tty settings for low-DPI screen
+    '/etc/default/console-setup|/usr/lib/kfocus/conf/lodpi-etc_default_console-setup|y'
     # Clear boot params
     '/etc/default/grub.d/kfocus.cfg|'
     # Clear initramfs config
@@ -593,6 +674,21 @@ _setupSymlinkTableFn () {
 
   for _line in "${_symlinkTable[@]}"; do
     IFS='|' read -r -a _link_list <<<"${_line}";
+
+    if ! [[ "${_link_list[0]}" =~ ^/ ]]; then
+      if [ "$(type -t "${_link_list[0]}")" = 'function' ]; then
+        if "${_link_list[@]}"; then
+          _cmXSucStrFn "Ran |${_link_list[*]}|";
+        else
+          _cmXWarnStrFn "SKIP: Non-zero exit running |${_link_list[*]}|";
+        fi
+      else
+        _cmXWarnStrFn "SKIP: |${_link_list[0]}| is not a function";
+      fi
+      continue;
+    fi
+
+    # Initialize loop variables
     _msg='';
     _do_rm_link='y';
 
@@ -709,6 +805,7 @@ _setupModelHintsFn () {
     fi
   done
 
+  # shellcheck disable=SC2015
   [ -x "${_refreshHintWidgetExe}" ] && "${_refreshHintWidgetExe}" || true;
 
   _cmXSucFn;
@@ -753,7 +850,7 @@ _configFn () {
   _model_code='';
 
   if [ -r "${_lib_file}" ]; then
-    # shellcheck disable=1091,1090 source=/usr/lib/kfocus/lib/common.2.source
+    # shellcheck disable=SC1091,SC1090 source=/usr/lib/kfocus/lib/common.2.source
     source "${_lib_file}" || true;
     if [ "$(type -t _cm2EchoModelStrFn)" = 'function' ]; then
       _model_code="$(_cm2EchoModelStrFn 'code')";
@@ -807,13 +904,20 @@ _configFn () {
 }
 
 ## BEGIN declare and assign package vars {
-declare _effectsExe _kf5SettingsDir _dmiName _refreshHintWidgetExe;
+declare _configCodeDir _dmiName _initramfsGfxModuleList _initramfsModFile \
+  _kf5SettingsDir _effectsExe _refreshHintWidgetExe;
+
+_configCodeDir='/var/lib/kfocus';
 _dmiName='';
+# This list is limited to i915 at present because other things might set this
+# such as nvidia or intel graphics drivers. The 'xe' driver may become important.
+_initramfsGfxModuleList=( 'i915' );
+_initramfsModFile='/etc/initramfs-tools/modules';
+_kf5SettingsDir='/usr/share/kfocus/kf5-settings';
+
 _effectsExe="$(command -v /usr/lib/kfocus/bin/kfocus-reset-effects || true)";
 _refreshHintWidgetExe="$(command -v \
   /usr/lib/kfocus/bin/kfocus-refresh-hint-widget || true)";
-_kf5SettingsDir='/usr/share/kfocus/kf5-settings';
-_configCodeDir='/var/lib/kfocus';
 ## . END declare and assign package vars }
 
 # Table line structure is 'target|source|do_safe_backup'
