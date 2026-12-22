@@ -299,6 +299,8 @@ _cm2WaitCmdFn () {
     return;
   fi
 
+  # If no zenity is found, run the command directly. The raw return propagates
+  #   the exit code.
   if [ -z "${_cm2ZenityExe}" ]; then
     if [ "${_do_user_run}" = 'y' ]; then
       "${_cmd_list[@]}";
@@ -308,6 +310,8 @@ _cm2WaitCmdFn () {
     return;
   fi
 
+  # Run the command in a subshell piped to Zenity. Capture its stdout and
+  #   exit code.
   _tmp_int_file="$(_cm2MkTmpFileFn)" || return;
   _tmp_str_file="$(_cm2MkTmpFileFn)" || return;
   (
