@@ -66,14 +66,26 @@ _mainFn () {
 
   # Determine useful paths and names
   _target_mount_point="${1:-}";
-  [ -z "${_target_mount_point}" ] && exit 1;
+  [ -z "${_target_mount_point}" ] && {
+    _cm2ErrStrFn 'No target mount point provided!';
+    exit 1;
+  }
   _do_encrypt="${2:-}";
-  [ "${_do_encrypt}" != 'y' ] && [ "${_do_encrypt}" != 'n' ] && exit 1;
+  [ "${_do_encrypt}" != 'y' ] && [ "${_do_encrypt}" != 'n' ] && {
+    _cm2ErrStrFn 'Whether to encrypt was not specified!';
+    exit 1;
+  }
   _crypt_passphrase_str="${3:-}";
   _part_tgt="${4:-}";
-  [ -z "${_part_tgt}" ] && exit 1;
+  [ -z "${_part_tgt}" ] && {
+    _cm2ErrStrFn 'No target partition specified!';
+    exit 1;
+  }
   _part_uuid="$(blkid -s UUID -o value "${_part_tgt}")";
-  [ -z "${_part_uuid}" ] && exit 1;
+  [ -z "${_part_uuid}" ] && {
+    _cm2ErrStrFn 'Partition UUID could not be found!';
+    exit 1;
+  }
   _crypt_tgt="luks-${_part_uuid}";
   _key_tgt="/root/.luks-key-all";
     if [[ "${_part_tgt}" =~ ^/dev/(sd[a-z]|vd[a-z]|xvd[a-z]) ]]; then
@@ -81,7 +93,10 @@ _mainFn () {
   else
     _disk_tgt="${_part_tgt%p*}";
   fi
-  [[ "${_part_tgt}" =~ ^/dev/.*[^0-9]([0-9]+) ]] || exit 1;
+  [[ "${_part_tgt}" =~ ^/dev/.*[^0-9]([0-9]+) ]] || {
+    _cm2ErrStrFn 'Partition target does not look valid!';
+    exit 1;
+  }
   _part_num="${BASH_REMATCH[1]}";
 
   _echoDebugFn   "_part_tgt  : ${_part_tgt}";
@@ -91,7 +106,11 @@ _mainFn () {
 
   if [ "${_do_encrypt}" = 'y' ]; then
     # Verify the target partition is a LUKS volume
-    "${_cryptsetupExe}" isLuks "${_part_tgt}" || exit 1;
+    "${_cryptsetupExe}" isLuks "${_part_tgt}" || {
+      _cm2ErrStrFn \
+        'Encryption enabled, but specified partition looks unencrypted!';
+      exit 1;
+    }
 
     # shellcheck disable=SC2043
     for _ in 1; do
@@ -117,12 +136,12 @@ _mainFn () {
       (( _key_size += 258048 )) || true;
 
       if (( _key_size >= _key_capacity )); then
-        _cm2WarnStrFn 'Not enough room for another LUKS key!';
+        _cm2ErrStrFn 'Not enough room for another LUKS key!';
         exit 2;
       fi
 
       if (( ${#_key_size_list[@]} >= 32 )); then
-        _cm2WarnStrFn 'Too many LUKS keys!';
+        _cm2ErrStrFn 'Too many LUKS keys!';
         exit 2;
       fi
 
@@ -130,17 +149,32 @@ _mainFn () {
 
       # Insert the key
       if ! [ -f "${_key_tgt}" ]; then
-        install -m600 /dev/null "${_key_tgt}" || exit 1;
-        dd if=/dev/urandom of="${_key_tgt}" bs=1024 count=4 || exit 1;
-        chmod 0400 "${_key_tgt}" || exit 1;
+        install -m600 /dev/null "${_key_tgt}" || {
+          _cm2ErrStrFn 'Could not create key file!';
+          exit 1;
+        }
+        dd if=/dev/urandom of="${_key_tgt}" bs=1024 count=4 || {
+          _cm2ErrStrFn 'Could not populate key file!';
+          exit 1;
+        }
+        chmod 0400 "${_key_tgt}" || {
+          _cm2ErrStrFn 'Could not set correct permissions on key file!';
+          exit 1;
+        }
       fi
       "${_cryptsetupExe}" luksAddKey "${_part_tgt}" "${_key_tgt}" \
-        <<< "${_crypt_passphrase_str}" || exit 3;
+        <<< "${_crypt_passphrase_str}" || {
+        _cm2ErrStrFn 'Failed to install LUKS key into volume!';
+        exit 3;
+      }
     done
 
     # Open the volume so we can mount it later
     "${_cryptsetupExe}" luksOpen "${_part_tgt}" "${_crypt_tgt}" \
-      <<< "${_crypt_passphrase_str}" || exit 1;
+      <<< "${_crypt_passphrase_str}" || {
+      _cm2ErrStrFn 'Failed to open LUKS volume!';
+      exit 1;
+    }
   else
     _mount_dev="${_part_tgt}";
   fi
@@ -148,13 +182,19 @@ _mainFn () {
   # Label the partition
   _part_label="kfocus_$(basename "${_target_mount_point}")";
   "${_sfdiskExe}" --part-label "${_disk_tgt}" "${_part_num}" \
-    "${_part_label}" || exit 1;
+    "${_part_label}" || {
+    _cm2ErrStrFn 'Could not set partition label!';
+    exit 1;
+  }
 
   # Comment out the old /home mount line in fstab if needed
   if [ "${_target_mount_point}" = '/home' ]; then
     sed -i \
       's|^\([^ #][^ ]*\s\+/home\s\+.*\)$|# KFOCUS Replaced /home with extra disk\n# \1|' \
-      /etc/fstab || exit 2;
+      /etc/fstab || {
+      _cm2ErrStrFn 'Unable to disable old home mount line in fstab!';
+      exit 2;
+    }
   fi
 
   # Configure the disk to mount at boot
@@ -163,13 +203,19 @@ _mainFn () {
     _mount_src="${_mount_dev}";
     echo -e \
       "# KFOCUS ${_target_mount_point} is on ${_mount_src}\n${_crypt_tgt} ${_fstab_uuid_str} ${_key_tgt} luks,discard" \
-      >> /etc/crypttab || exit 3;
+      >> /etc/crypttab || {
+      _cm2ErrStrFn 'Unable to add partition to crypttab!';
+      exit 3;
+    }
   else
     _mount_src="${_fstab_uuid_str}";
   fi
   echo -e \
     "# KFOCUS ${_target_mount_point} is on ${_mount_src}\n${_mount_src} ${_target_mount_point} ext4 defaults 0 2" \
-    >> /etc/fstab || exit 3;
+    >> /etc/fstab || {
+    _cm2ErrStrFn 'Unable to add partition to fstab!';
+    exit 3;
+  }
 
   # Re-parse fstab
   systemctl daemon-reload;
@@ -178,7 +224,10 @@ _mainFn () {
   if [ "${_target_mount_point}" = '/home' ]; then
     # Unmount in preparation to move
     if "${_mountpointExe}" '/home' >/dev/null; then
-      "${_umountExe}" '/home' || exit 3;
+      "${_umountExe}" '/home' || {
+        _cm2ErrStrFn 'Unable to unmount old /home!';
+        exit 3;
+      }
     fi
 
     # Delete the unneeded home subvolume
@@ -186,12 +235,18 @@ _mainFn () {
     # "${_btrfsExe}" subvolume delete '/btrfs_main/@home' || exit 3;
 
     # Remount /home
-    "${_mountExe}" '/home' || exit 3;
+    "${_mountExe}" '/home' || {
+      _cm2ErrStrFn 'Unable to mount new /home!';
+      exit 3;
+    }
 
   # Otherwise make sure the data partition actually exists
   else
     mkdir -p "${_target_mount_point}";
-    "${_mountExe}" "${_target_mount_point}" || exit 3;
+    "${_mountExe}" "${_target_mount_point}" || {
+      _cm2ErrStrFn 'Unable to mount new data partition!';
+      exit 3;
+    }
   fi
 }
 ## . END _mainFn }

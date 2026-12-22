@@ -276,6 +276,58 @@ _cm2RunLongCmdFn () {
   return "${_exit_int:-0}";
 }
 
+_cm2WaitCmdFn () {
+  declare _prompt_msg _cmd_list _exit_int _exit_str \
+    _tmp_str_file _tmp_int_file _do_user_run;
+
+  _exit_int=0;
+  _exit_str='';
+  _do_user_run='n';
+  if [ "${1:-}" = 'AS_USER' ]; then
+    _do_user_run='y';
+    shift;
+  fi
+  _prompt_msg="${1:-Please wait.}"; shift;
+
+  _cmd_list=( "$@" );
+  if [ "${_cm2IsTty}" = 'y' ]; then
+    if [ "${_do_user_run}" = 'y' ]; then
+      "${_cmd_list[@]}";
+    else
+      sudo "${_cmd_list[@]}";
+    fi
+    return;
+  fi
+
+  if [ -z "${_cm2ZenityExe}" ]; then
+    if [ "${_do_user_run}" = 'y' ]; then
+      "${_cmd_list[@]}";
+    else
+      pkexec "${_cmd_list[@]}";
+    fi
+    return;
+  fi
+
+  _tmp_int_file="$(_cm2MkTmpFileFn)" || return;
+  _tmp_str_file="$(_cm2MkTmpFileFn)" || return;
+  (
+    if [ "${_do_user_run}" = 'y' ]; then
+      "${_cmd_list[@]}" > "${_tmp_str_file}";
+    else
+      pkexec "${_cmd_list[@]}" > "${_tmp_str_file}";
+    fi
+    echo "$?" > "${_tmp_int_file}";
+  ) | "${_cm2ZenityExe}" --window-icon 'kfocus-bug-rx' --progress \
+    --title "${_prompt_msg}" --pulsate --no-cancel --auto-close \
+    --text "${_prompt_msg}.\nThis can take a few minutes.";
+
+  _exit_int="$(cat "${_tmp_int_file}")";
+  _exit_str="$(cat "${_tmp_str_file}")";
+  "${_cm2RmExe}" "${_tmp_int_file}" "${_tmp_str_file}" || true;
+  echo "${_exit_str:-}";
+  return "${_exit_int:-0}";
+}
+
 _cm2CatStripEchoFn () {
   declare _cat_file;
   _cat_file="${1:-}";

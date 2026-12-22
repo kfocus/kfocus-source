@@ -1042,8 +1042,8 @@ _getPartSizeStr () {
 #
 # shellcheck disable=SC2001
 _getPartContentStrFn () {
-  declare _target_part _use_passphrase _crypt_passphrase_str _dev_str \
-    _crypt_name _item_list_str _item_list_count _threshold_val \
+  declare _target_part _part_size_gib _use_passphrase _crypt_passphrase_str \
+    _dev_str _crypt_name _item_list_str _item_list_count _threshold_val \
     _part_size_str _max_main_count _output_str _part_crypt_id _msg \
     _part_fs_str _fs_warn_str _return_int _;
 
@@ -1053,8 +1053,9 @@ _getPartContentStrFn () {
 
   # Process arguments
   _target_part="${1:-}";
-  _use_passphrase="${2:-}";
-  _crypt_passphrase_str="${3:-}";
+  _part_size_gib="${2:-}";
+  _use_passphrase="${3:-}";
+  _crypt_passphrase_str="${4:-}";
   [ -z "${_target_part}" ] && return 1;
   [ "${_use_passphrase}" != 'y' ] && [ "${_use_passphrase}" != 'n' ] \
     && return 1;
@@ -1169,6 +1170,7 @@ _getPartContentStrFn () {
   fi
 
   _msg="${_chooseReusePartMsg//XXX_PART_XXX/${_target_part}}";
+  _msg="${_msg//XXX_SIZE_XXX/"${_part_size_gib}"}";
   _msg="${_msg//XXX_FS_WARN_XXX/"${_fs_warn_str}"}";
   _msg="${_msg//XXX_PART_USAGE_XXX/"${_part_size_str}"}";
   _msg="${_msg//XXX_CONTENT_LIST_XXX/"${_output_str}"}";
@@ -1267,7 +1269,7 @@ _selectAndSetupDevFn () {
     _ignore_crypt_mismatch _crypt_passphrase_str _got_valid_passphrase \
     _exit_code _next_data_part_path _location_opt_list _data_mount_accepted \
     _target_mount_point _target_part _encrypt_part_str _reformat_part_str \
-    _confirm_str _config_success_msg _exit_code _dev_info_idx _;
+    _confirm_str _config_success_msg _exit_code _dev_info_idx _nocrypt_msg _;
 
   _crypt_passphrase_str='';
   _got_valid_passphrase='n';
@@ -1330,8 +1332,9 @@ _selectAndSetupDevFn () {
       fi
 
       # If partition has a filesystem, show its contents
-      _msg="$(_getPartContentStrFn "${_target_part}" \
-        "${_got_valid_passphrase}" "${_crypt_passphrase_str}")";
+      _msg="$(_getPartContentStrFn "${_target_part}"\
+        "${_selected_dev_gib_num}" "${_got_valid_passphrase}" \
+        "${_crypt_passphrase_str}")";
       _exit_code="$?";
 
       ## BEGIN check _getPartContentStrFn exit code
@@ -1340,8 +1343,8 @@ _selectAndSetupDevFn () {
 
         # Warn if an encryption mismatch exists
         if [ "${_do_encrypt}" = 'n' ] && [ "${_isMainLuks}" = 'y' ]; then
-          _msg="${_cryptMismatchWarningMsg//XXX_PART_XXX/${_target_part}}";
-          _ignore_crypt_mismatch="$(_cm2PromptUserFn "${_msg}" \
+          _nocrypt_msg="${_cryptMismatchWarningMsg//XXX_PART_XXX/${_target_part}}";
+          _ignore_crypt_mismatch="$(_cm2PromptUserFn "${_nocrypt_msg}" \
             "${_cryptMismatchHead}" 'o')";
           [ "${_ignore_crypt_mismatch}" = 'n' ] && return;
         fi
@@ -1469,15 +1472,24 @@ _selectAndSetupDevFn () {
   # Call disk preparation script
   if [ "${_is_dev_part}" = 'y' ]; then
     if [ "${_do_reformat}" = 'y' ]; then
-      _cm2RunLongCmdFn 'Preparing partition' "${_formatDevExe}" \
+      # Debugging.
+      _cm2EchoFn "${_formatDevExe}" "${_target_mount_point}" \
+        "${_do_encrypt}" "${_target_part}";
+      _cm2WaitCmdFn 'Preparing partition' "${_formatDevExe}" \
         "${_target_mount_point}" "${_do_encrypt}" "${_target_part}"
     else
-      _cm2RunLongCmdFn 'Preparing partition' "${_reuseDevExe}" \
+      # Debugging.
+      _cm2EchoFn "${_reuseDevExe}" "${_target_mount_point}" "${_do_encrypt}" \
+        "${_crypt_passphrase_str}" "${_target_part}";
+      _cm2WaitCmdFn 'Preparing partition' "${_reuseDevExe}" \
         "${_target_mount_point}" "${_do_encrypt}" "${_crypt_passphrase_str}" \
         "${_target_part}"
     fi
   elif [ "${_do_reformat}" = 'y' ]; then
-    _cm2RunLongCmdFn 'Preparing disk' "${_formatDevExe}" \
+    # Debugging.
+    _cm2EchoFn "${_formatDevExe}" "${_target_mount_point}" "${_do_encrypt}" \
+      "${_selected_dev}";
+    _cm2WaitCmdFn 'Preparing disk' "${_formatDevExe}" \
       "${_target_mount_point}" "${_do_encrypt}" "${_selected_dev}"
   else
     _cm2WarnStrFn \
