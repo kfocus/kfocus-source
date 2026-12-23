@@ -60,7 +60,7 @@ _mainFn () {
   declare _crypt_passphrase_str _part_tgt _crypt_tgt \
     _key_tgt _mount_dev _mount_src _fstab_uuid_str _luks_dump_str \
     _key_capacity _key_size_list _key_size _key_size_idx _target_mount_point \
-    _part_uuid _disk_tgt _part_num _part_label _do_encrypt _;
+    _part_uuid _disk_tgt _part_num _part_label _do_encrypt _part_fs_str _;
 
   _key_size=0;
 
@@ -105,6 +105,8 @@ _mainFn () {
   fi
 
   if [ "${_do_encrypt}" = 'y' ]; then
+    _mount_dev="/dev/mapper/${_crypt_tgt}";
+
     # Verify the target partition is a LUKS volume
     "${_cryptsetupExe}" isLuks "${_part_tgt}" || {
       _cm2ErrStrFn \
@@ -145,8 +147,6 @@ _mainFn () {
         exit 2;
       fi
 
-      _mount_dev="/dev/mapper/${_crypt_tgt}";
-
       # Insert the key
       if ! [ -f "${_key_tgt}" ]; then
         install -m600 /dev/null "${_key_tgt}" || {
@@ -173,18 +173,24 @@ _mainFn () {
     "${_cryptsetupExe}" luksOpen "${_part_tgt}" "${_crypt_tgt}" \
       <<< "${_crypt_passphrase_str}" || {
       _cm2ErrStrFn 'Failed to open LUKS volume!';
-      exit 1;
+      exit 3;
     }
   else
     _mount_dev="${_part_tgt}";
   fi
+
+  _part_fs_str="$(lsblk -ndo fstype "${_mount_dev}")";
+  [ -z "${_part_fs_str}" ] && {
+    _cm2ErrStrFn 'Partition filesystem type could not be determined!';
+    exit 3;
+  }
 
   # Label the partition
   _part_label="kfocus_$(basename "${_target_mount_point}")";
   "${_sfdiskExe}" --part-label "${_disk_tgt}" "${_part_num}" \
     "${_part_label}" || {
     _cm2ErrStrFn 'Could not set partition label!';
-    exit 1;
+    exit 3;
   }
 
   # Comment out the old /home mount line in fstab if needed
@@ -193,7 +199,7 @@ _mainFn () {
       's|^\([^ #][^ ]*\s\+/home\s\+.*\)$|# KFOCUS Replaced /home with extra disk\n# \1|' \
       /etc/fstab || {
       _cm2ErrStrFn 'Unable to disable old home mount line in fstab!';
-      exit 2;
+      exit 3;
     }
   fi
 
@@ -211,7 +217,7 @@ _mainFn () {
     _mount_src="${_fstab_uuid_str}";
   fi
   echo -e \
-    "# KFOCUS ${_target_mount_point} is on ${_mount_src}\n${_mount_src} ${_target_mount_point} ext4 defaults 0 2" \
+    "# KFOCUS ${_target_mount_point} is on ${_mount_src}\n${_mount_src} ${_target_mount_point} ${_part_fs_str} defaults 0 2" \
     >> /etc/fstab || {
     _cm2ErrStrFn 'Unable to add partition to fstab!';
     exit 3;

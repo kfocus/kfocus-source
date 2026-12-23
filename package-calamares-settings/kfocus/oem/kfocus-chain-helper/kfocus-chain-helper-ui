@@ -288,9 +288,9 @@ EOF
 
   _fsWarnStr="$(cat <<EOF
 
-${_brow_lp_str}WARNING: The partition's filesystem is <code>XXX_FS_STR_XXX</code>, not <br>
-<code>ext4</code>! Double-check that this is the partition you <br>
-want to reuse.${_erow_str}
+${_brow_lp_str}<b>WARNING</b>: The partition's filesystem is
+<code>XXX_FS_STR_XXX</code>, not <code>ext4</code>! <br>
+Double-check that this is the partition you want to use.${_erow_str}
 EOF
   )";
 
@@ -426,7 +426,7 @@ ${_brow_rp_str}This tool is now ready to configure the system to <br>
 mount the partition <code>XXX_PART_XXX</code> at <code>XXX_MOUNT_POINT_XXX</code>.${_erow_str}
 
 ${_brow_rp_str}This is the last confirmation message before changes <br>
-are made to reuse the volume.${_erow_str}
+are made to reuse the partition.${_erow_str}
 
 ${_brow_rp_str}Click "OK" to proceed, or "Cancel" to return to "MDCT: <br>
 Main Dialog."${_erow_str}</table>
@@ -1475,13 +1475,13 @@ _selectAndSetupDevFn () {
       # Debugging.
       _cm2EchoFn "${_formatDevExe}" "${_target_mount_point}" \
         "${_do_encrypt}" "${_target_part}";
-      _cm2WaitCmdFn 'Preparing partition' "${_formatDevExe}" \
+      _cm2WaitForCmdFn 'Preparing partition' "${_formatDevExe}" \
         "${_target_mount_point}" "${_do_encrypt}" "${_target_part}"
     else
       # Debugging.
       _cm2EchoFn "${_reuseDevExe}" "${_target_mount_point}" "${_do_encrypt}" \
         "${_crypt_passphrase_str}" "${_target_part}";
-      _cm2WaitCmdFn 'Preparing partition' "${_reuseDevExe}" \
+      _cm2WaitForCmdFn 'Preparing partition' "${_reuseDevExe}" \
         "${_target_mount_point}" "${_do_encrypt}" "${_crypt_passphrase_str}" \
         "${_target_part}"
     fi
@@ -1489,7 +1489,7 @@ _selectAndSetupDevFn () {
     # Debugging.
     _cm2EchoFn "${_formatDevExe}" "${_target_mount_point}" "${_do_encrypt}" \
       "${_selected_dev}";
-    _cm2WaitCmdFn 'Preparing disk' "${_formatDevExe}" \
+    _cm2WaitForCmdFn 'Preparing disk' "${_formatDevExe}" \
       "${_target_mount_point}" "${_do_encrypt}" "${_selected_dev}"
   else
     _cm2WarnStrFn \
@@ -1529,12 +1529,12 @@ _selectAndSetupDevFn () {
       _cm2PromptUserFn "${_config_success_msg}" "${_configSuccessHead}";
       ;;
     '1')
-      _msg="${_configLuksOverflowFailureMsg//XXX_PART_XXX/${_target_part}}";
+      _msg="${_configSoftFailurePartMsg//XXX_PART_XXX/${_target_part}}";
       _cm2PromptUserFn "${_msg}" "${_configFailedHead}";
       exit 1;
       ;;
     '2')
-      _msg="${_configSoftFailurePartMsg//XXX_PART_XXX/${_target_part}}";
+      _msg="${_configLuksOverflowFailureMsg//XXX_PART_XXX/${_target_part}}";
       _cm2PromptUserFn "${_msg}" "${_configFailedHead}";
       exit 1;
       ;;

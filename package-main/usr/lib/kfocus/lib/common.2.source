@@ -276,7 +276,7 @@ _cm2RunLongCmdFn () {
   return "${_exit_int:-0}";
 }
 
-_cm2WaitCmdFn () {
+_cm2WaitForCmdFn () {
   declare _prompt_msg _cmd_list _exit_int _exit_str \
     _tmp_str_file _tmp_int_file _do_user_run;
 
@@ -1265,5 +1265,5 @@ export -f _cm2AskExitFn _cm2AssignExeVarsFn \
   _cm2SucFn _cm2SucStrFn _cm2TestVersFn _cm2TrapErrorFn _cm2TrapExitFn    \
   _cm2TrapInterruptFn _cm2WarnFn _cm2WarnStrFn _cm2SetIsTtyFn             \
   _cm2SudoEnvFn _cm2SetCliTypeFn _cm2SetLogLevelFn _cm2SetLogTagFn        \
-  _cm2LogFn _cm2ReinstallPkgsFn _cm2SmartInstallPkgsFn;
+  _cm2LogFn _cm2ReinstallPkgsFn _cm2SmartInstallPkgsFn _cm2WaitForCmdFn;
 ## . END Execute when sourced }
