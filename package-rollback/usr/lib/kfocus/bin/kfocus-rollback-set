@@ -79,7 +79,7 @@ _dispatchFn () {
   _arg_str="${2:-}";
 
   if [ -n "${_arg_str}" ]; then
-    if ! grep -q '@[0-9]\+' <<< "${_arg_str}"; then
+    if ! grep -q '^@[0-9]\+$' <<< "${_arg_str}"; then
       _cm2WarnStrFn 'Argument passed to command is not a snapshot ID!';
       exit 1;
     fi
@@ -136,7 +136,6 @@ _mainFn () {
   # trimSnapshots
 
   case "${_mode_str}" in
-    'checkEchoLockDir')        _dispatchFn 'checkEchoLockDir';;
     'checkBootUnallocSpace')   _dispatchFn 'checkBootUnallocSpace';;
     'checkBulkDirs')           _dispatchFn 'checkBulkDirs';;
     'checkMainUnallocSpace')   _dispatchFn 'checkMainUnallocSpace';;

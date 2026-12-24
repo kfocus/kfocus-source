@@ -673,22 +673,6 @@ _checkMainUnallocSpaceFn () {
 }
 ## . END private _checkMainUnallocSpaceFn }
 
-## BEGIN private AND public _checkEchoLockDirFn {
-_checkEchoLockDirFn () {
-  if ! mkdir -p "${_lockDir}"; then
-    _logWrapFn 'err' "Could not create |${_lockDir}|";
-    echo '';
-    return 2;
-  fi
-  if ! chmod 0777 "${_lockDir}"; then
-    _logWrapFn 'err' "Could not chmod 0777 on |${_lockDir}|";
-    echo '';
-    return 2;
-  fi
-  echo "${_lockDir}";
-}
-## . END private AND public _checkEchoLockDirFn }
-
 ## BEGIN private _checkSetFlockFn {
 # Summary   : _chkSetFlockFn;
 # Purpose   : Set file lock for this executable. Use this to prevent multiple
@@ -705,12 +689,12 @@ _checkEchoLockDirFn () {
 #
 _checkSetFlockFn () {
   # If needed, create and set permissions on _lockDir
-  _checkEchoLockDirFn > /dev/null || {
+  _ensureLockDirFn || {
     _logWrapFn 'err' 'Trouble creating lock dir';
     return 2;
   }
   if ! [ -e "${_lockFile}" ]; then
-    install -m 666 /dev/null "${_lockFile}" || {
+    install -m 644 /dev/null "${_lockFile}" || {
       _logWrapFn 'err' "Could not install |${_lockFile}|!";
       return 2;
     }
@@ -1187,6 +1171,29 @@ _deleteSnapshotFn () {
   _logSectEndFn "${_sect_str}";
 }
 ## . END private _deleteSnapshotFn }
+
+## BEGIN private _ensureLockDirFn {
+# Summary   : _ensureLockDirFn
+# Purpose   : Creates and sets the proper permissions on the lock directory.
+# Example   : _ensureLockDirFn
+# Arguments : none
+# Globals   : _lockDir
+# Outputs   : none
+# Returns   : 0 on success, 2 on failure
+# Throws    : none
+#
+_ensureLockDirFn () {
+  # shellcheck disable=SC2174
+  if ! mkdir -p -m 0755 "${_lockDir}"; then
+    _logWrapFn 'err' "Could not create |${_lockDir}|";
+    return 2;
+  fi
+  if ! chmod 0755 "${_lockDir}"; then
+    _logWrapFn 'err' "Could not chmod 0755 on |${_lockDir}|";
+    return 2;
+  fi
+}
+## . END private _ensureLockDirFn }
 
 ## BEGIN private _exitCleanFn {
 # Summary   : _exitCleanFn _int;
@@ -1795,6 +1802,22 @@ _trapExitFn () {
 }
 ## . END private _trapExitFn }
 
+## BEGIN private _validateSnapshotIdFn {
+# Summary   : _validateSnapshotIdFn _snapshot_id
+# Purpose   : Checks if a snapshot ID is valid.
+# Example   : _validateSnapshotIdFn @1234
+# Arguments : _snapshot_id - the snapshot ID to validate.
+# Globals   : none
+# Outputs   : none
+# Returns   : 0 if the ID is valid, 1 otherwise
+# Throws    : none
+#
+_validateSnapshotIdFn() {
+  [[ "${1:-}" =~ ^@[0-9]+$ ]] && return 0;
+  return 1;
+}
+## . END private _validateSnapshotIdFn }
+
 ## BEGIN private _safeMvFn {
 # Summary   : _safeMvFn _src_path _tgt_path
 # Purpose   : Moves an item from one location to another with sanity checks.
@@ -2222,7 +2245,7 @@ _btrfsMaintainPublicFn () {
   if [ "${_trigger_type_str}" = 'manual' ]; then
     _resetMaintainTimerFn;
   fi
-  ## TODO 2026-12-01 arraybolt3 HOT : Move the _logWrapFn call into the `if`
+  # TODO 2026-12-01 arraybolt3 HOT : Move the _logWrapFn call into the `if`
   #   block above, then add an `else` block that `_logWrapFn 'notice'
   #   'Routine BTRFS maintenance started'.
 
@@ -2442,6 +2465,8 @@ _deleteSnapshotPublicFn () {
 
   _checkBtrfsStatusSetUpFn || _logExitFn 'warn' '1' \
     'BTRFS status is incompatible with deleting a snapshot!';
+  _validateSnapshotIdFn "${1:-}" \
+    || _logWarnFn 'warn' '1' "Snapshot ID |${1:-}| is not valid!";
 
   _deleteSnapshotFn "${1:-}";
   _return_code="$?";
@@ -2679,6 +2704,8 @@ _getSnapshotMetadataPublicFn () {
 
   _checkBtrfsStatusSetUpFn || _logExitFn 'warn' '1' \
     'BTRFS status is incompatible with getting snapshot metadata!';
+  _validateSnapshotIdFn "${1:-}" \
+    || _logWarnFn 'warn' '1' "Snapshot ID |${1:-}| is not valid!";
 
   _snapshot_id="${1:-}";
   _mode="${2:-}";
@@ -2743,6 +2770,8 @@ _getSnapshotMetadataPublicFn () {
 #     - _getSnapshotReasonFn failed.
 #
 _getSnapshotReasonPublicFn () {
+  _validateSnapshotIdFn "${1:-}" \
+    || _logWarnFn 'warn' '1' "Snapshot ID |${1:-}| is not valid!";
   _getSnapshotReasonFn "$@" \
     || _logExitFn 'err' '1' 'Could not get snapshot reason!';
 }
@@ -2769,6 +2798,8 @@ _getSnapshotReasonPublicFn () {
 _makeSnapshotDispIdPublicFn () {
   declare _snapshot_id _snapshot_name _snapshot_datetime _snapshot_disp_id;
 
+  _validateSnapshotIdFn "${1:-}" \
+    || _logWarnFn 'warn' '1' "Snapshot ID |${1:-}| is not valid!";
   _snapshot_id="${1:-}";
 
   if [ -z "${_snapshot_id}" ]; then
@@ -2979,12 +3010,10 @@ _restoreSnapshotPublicFn () {
     _logExitFn 'err' '1' \
       'Boot disk space is too low to restore a snapshot!';
   }
+  _validateSnapshotIdFn "${1:-}" \
+    || _logWarnFn 'warn' '1' "Snapshot ID |${1:-}| is not valid!";
 
   _target_snapshot_id="${1:-}";
-
-  if [ -z "${_target_snapshot_id}" ]; then
-    _logExitFn 'err' '1' 'No snapshot name provided to restore!';
-  fi
 
   # Do not restore again if in post-restore, pre-reboot state
   if [ -e "${_rb2MainWorkingDir}" ] \
@@ -3202,6 +3231,8 @@ _setSnapshotMetadataPublicFn () {
 
   _checkBtrfsStatusSetUpFn || _logExitFn 'warn' '1' \
     'BTRFS status prevents setting snapshot metadata!';
+  _validateSnapshotIdFn "${1:-}" \
+    || _logWarnFn 'warn' '1' "Snapshot ID |${1:-}| is not valid!";
 
   _snapshot_id="${1:-}";
   _name_str="${2:-}";
@@ -3360,7 +3391,6 @@ _mainFn () {
     'btrfsMaintain')           _btrfsMaintainPublicFn        "${1:-}";;
     'checkBootUnallocSpace')   _checkBootUnallocSpacePublicFn;;
     'checkBulkDirs')           _checkBulkDirsPublicFn;;
-    'checkEchoLockDir')        _checkEchoLockDirFn;;
     'checkMainUnallocSpace')   _checkMainUnallocSpacePublicFn;;
     'clearRestore')            _clearRestorePublicFn;;
     'compareState')            _compareStatePublicFn         "$@";;
@@ -3405,14 +3435,8 @@ declare _binName _binDir _baseName _baseDir _btrfsStatus _lockDir \
 
 _btrfsStatus='';
 _legacySnapshotReasonFile='/var/lib/kfocus/rollback_snapshot_reason';
-# WARNING: Do NOT change the name of the lock file no matter what the name of
-# this script changes to. If kfocus-rollback-set from Rollback v1 is running
-# when Rollback v2 is installed, and then kfocus-rollback-backend from
-# Rollback v2 is launched before the v1 process terminates, they will run
-# simultaneously and potentially cause data loss.
-#
-_lockDir='/tmp/kfocus-rollback';
-_lockFile="${_lockDir}/kfocus-rollback-set.lock";
+_lockDir='/run/kfocus-rollback';
+_lockFile="${_lockDir}/kfocus-rollback-backend.lock";
 _metaGlobalKeyList=( 'lastFreeInt' 'lastUnallocInt' 'manualSwitchState' );
 _metaSnapshotKeyList=( 'desc' 'name' 'pinned' 'reason' );
 

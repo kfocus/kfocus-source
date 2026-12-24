@@ -1013,14 +1013,25 @@ _getBtrfsStatusFn () {
 ## . END _getBtrfsStatusFn }
 
 ## BEGIN Define error and exit handling {
+_ensureLockDirFn () {
+  # shellcheck disable=SC2174
+  if ! mkdir -p -m 0755 "${_lockDir}"; then
+    _logWrapFn 'err' "Could not create |${_lockDir}|";
+    return 2;
+  fi
+  if ! chmod 0755 "${_lockDir}"; then
+    _logWrapFn 'err' "Could not chmod 0755 on |${_lockDir}|";
+    return 2;
+  fi
+}
+
 _checkSetFlockFn () {
-  _lockDir="$(_rollbackSetFn 'checkEchoLockDir')" || {
-    _cm2ErrStrFn 'Could not get lock directory';
+  _ensureLockDirFn || {
+    _cm2ErrStrFn 'Trouble creating lock dir';
     return 2;
   }
-  _lockFile="${_lockDir}/kfocus-rollback-frontend.lock";
   if ! [ -e "${_lockFile}" ]; then
-    install -m 666 /dev/null "${_lockFile}" || {
+    install -m 644 /dev/null "${_lockFile}" || {
       _cm2ErrStrFn "Could not install |${_lockFile}|";
       return 2;
     }
@@ -1028,7 +1039,7 @@ _checkSetFlockFn () {
   exec 211>"${_lockFile}" || {
     _cm2ErrStrFn 'Lock file permission denied';
     return 2;
-  };
+  }
   if ! flock -n -e 211; then
     _cm2WarnStrFn "Cannot get lock on ${_lockFile}";
     return 1;
@@ -1584,8 +1595,8 @@ declare _binName _binDir _baseName _baseDir _libTable _assignList \
 
 _promptCmdList=( '_cm2PromptUserFn' '-i' 'kfocus-bug-rollback' );
 
-_lockDir='';
-_lockFile='';
+_lockDir="/run/user/$(id -u)/kfocus-rollback";
+_lockFile="${_lockDir}/kfocus-rollback.lock";
 _userName="$(id -un)";
 _warnStr='<b style="color:#da4453">';
 _winTitle='System Rollback';
