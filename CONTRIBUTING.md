@@ -22,7 +22,8 @@ Third-party content may be added so long as it is open-source and does not
 introduce licesning conflicts.
 
 To ensure these requirements are met, we use standard copyright headers on
-most of our files. See CODING\_GUIDELINES.md for more information.
+most of our files as described in the code standard.
 
 ## Code Standard
-See CODING\_GUIDELINES.md
+See `CODE_STANDARD_BASH.md`. Even for other languages, please use similar
+headers, variable duck-typing, and comments.
