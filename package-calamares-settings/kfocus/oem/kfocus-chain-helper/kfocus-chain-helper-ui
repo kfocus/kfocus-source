@@ -248,7 +248,27 @@ EOF
 
   _prepPartHead='MDCT: Prepare Partition';
 
-  _confirmFormatEncryptedPartMsg="$(cat <<EOF
+  _confirmFormatEncryptedPartMismatchMsg="$(cat <<EOF
+${_cm2HtmBeginStr}${_table_str}
+${_brow_rp_str}${_left_header_str}${_prepPartHead}</h3>${_erow_str}
+
+${_brow_rp_str}The selected partition, <code>XXX_PART_XXX</code>, is XXX_SIZE_XXX GiB <br>
+in size. <b>IT CONTAINS ENCRYPTED DATA, BUT CANNOT BE REUSED <br>
+SECURELY AS THE SYSTEM PARTITION IS UNENCRYPTED.</b>${_erow_str}
+
+${_brow_rp_str}If you wish to proceed, this tool will <b>PERMANENTLY <br>
+DELETE ALL EXISTING DATA ON THE PARTITION.</b> In the <br>
+following steps, you will be guided to format the <br>
+partition. No changes will be made until you confirm <br>
+your choices.${_erow_str}
+
+${_brow_rp_str}Click "OK" to proceed, or "Cancel" to return to "MDCT: <br>
+Main Dialog."${_erow_str}</table>
+${_cm2HtmEndStr}
+EOF
+  )";
+
+  _confirmFormatEncryptedPartNopassMsg="$(cat <<EOF
 ${_cm2HtmBeginStr}${_table_str}
 ${_brow_rp_str}${_left_header_str}${_prepPartHead}</h3>${_erow_str}
 
@@ -277,6 +297,25 @@ is XXX_SIZE_XXX GiB <br>
 in size. It appears to be blank. In the following steps, <br>
 you will be guided to format and mount this storage. <br>
 No changes will be made until you confirm your choices.${_erow_str}
+
+${_brow_rp_str}Click "OK" to proceed, or "Cancel" to return to "MDCT: <br>
+Main Dialog."${_erow_str}</table>
+${_cm2HtmEndStr}
+EOF
+  )";
+
+  _confirmFormatNonEmptyPartMsg="$(cat <<EOF
+${_cm2HtmBeginStr}${_table_str}
+${_brow_rp_str}${_left_header_str}${_prepPartHead}</h3>${_erow_str}
+
+${_brow_rp_str}The selected partition, <code>XXX_PART_XXX</code>,
+is XXX_SIZE_XXX GiB <br>
+in size. <b>It is not blank, but cannot be mounted.</b> It can be <br>
+reformatted, but <b>all data on the partition will be lost</b>.${_erow_str}
+
+${_brow_rp_str}In the following steps, you will be guided to format and <br>
+mount this storage. No changes will be made until you confirm <br>
+your choices.${_erow_str}</table>
 
 ${_brow_rp_str}Click "OK" to proceed, or "Cancel" to return to "MDCT: <br>
 Main Dialog."${_erow_str}</table>
@@ -756,8 +795,8 @@ _findSystemDiskExtraPartFn () {
   _main_dev_str="$(_getDiskFromPartitionFn "${_root_part_str}")";
   [ -b "${_main_dev_str}" ] || return 1;
 
-  # Bail if the main disk device has more than four partitions (we only
-  #   support three partitions for the OS + one data partition)
+  # Bail if the main disk device has more or less than four partitions (we
+  #   only support three partitions for the OS + one data partition)
   readarray -t _main_dev_part_list < <(find "${_main_dev_str}"* \
     | grep -v "^${_main_dev_str}$");
   if [ "${#_main_dev_part_list[@]}" != '4' ]; then
@@ -1118,7 +1157,7 @@ _getPartContentStrFn () {
     # Get files, directories, and size info from partition, bail if the
     #   partition cannot be mounted
     "${_mountExe}" "${_dev_str}" '/part_scan' || {
-      _return_int='2';
+      _return_int='3';
       break;
     }
     cd '/part_scan' || {
@@ -1298,35 +1337,46 @@ _selectAndSetupDevFn () {
       _do_encrypt='y';
     fi
 
-    # If partition is encrypted, prompt for passphrase
-    if [ "${_do_encrypt}" = 'y' ]; then
-      while true; do
-        _msg="${_queryPassphraseMsg//XXX_PART_XXX/${_target_part}}";
-        _crypt_passphrase_str="$("${_kdialogExe}" --title \
-          "${_decryptPartHead}" --password "${_msg}")";
-        if ! "${_cryptsetupExe}" luksOpen --test-passphrase \
-          "${_target_part}" <<< "${_crypt_passphrase_str}"; then
-          _msg="${_badPassphraseMsg//XXX_PART_XXX/${_target_part}}";
-          if [ "$(_cm2PromptUserFn "${_msg}" "${_badPassphraseHead}" 'a')" \
-            = 'n' ]; then
-            _got_valid_passphrase='n'; break;
-          fi
-        else
-          _got_valid_passphrase='y'
-          break
-        fi
-      done
-    fi
-
     # shellcheck disable=SC2043
     for _ in 1; do
+      # Do not allow mixing an encrypted partition with an unencrypted root,
+      #   as this would place an unencrypted key file on root
+      if [ "${_do_encrypt}" = 'y' ] && [ "${_isMainLuks}" = 'n' ]; then
+        _do_encrypt='n';
+        _msg="${_confirmFormatEncryptedPartMismatchMsg//XXX_PART_XXX/${_target_part}}";
+        _msg="${_msg//XXX_SIZE_XXX/${_selected_dev_gib_num}}";
+        _do_reformat="$(_cm2PromptUserFn "${_msg}" "${_prepPartHead}" 'o')";
+        [ "${_do_reformat}" = 'n' ] && return;
+        break;
+      fi
+
+      # If partition is encrypted, prompt for passphrase
+      if [ "${_do_encrypt}" = 'y' ]; then
+        while true; do
+          _msg="${_queryPassphraseMsg//XXX_PART_XXX/${_target_part}}";
+          _crypt_passphrase_str="$("${_kdialogExe}" --title \
+            "${_decryptPartHead}" --password "${_msg}")";
+          if ! "${_cryptsetupExe}" luksOpen --test-passphrase \
+            "${_target_part}" <<< "${_crypt_passphrase_str}"; then
+            _msg="${_badPassphraseMsg//XXX_PART_XXX/${_target_part}}";
+            if [ "$(_cm2PromptUserFn "${_msg}" "${_badPassphraseHead}" 'a')" \
+              = 'n' ]; then
+              _got_valid_passphrase='n'; break;
+            fi
+          else
+            _got_valid_passphrase='y'
+            break
+          fi
+        done
+      fi
+
       # If a valid passphrase was not provided, prompt to reformat
       #   the partition
       if [ "${_do_encrypt}" = 'y' ] \
         && [ "${_got_valid_passphrase}" = 'n' ]; then
-        _msg="${_confirmFormatEncryptedPartMsg//XXX_PART_XXX/${_target_part}}";
+        _msg="${_confirmFormatEncryptedPartNopassMsg//XXX_PART_XXX/${_target_part}}";
         _msg="${_msg//XXX_SIZE_XXX/${_selected_dev_gib_num}}";
-        _do_reformat="$(_cm2PromptUserFn "${_msg}" "${_prepDiskHead}" 'o')";
+        _do_reformat="$(_cm2PromptUserFn "${_msg}" "${_prepPartHead}" 'o')";
         [ "${_do_reformat}" = 'n' ] && return;
         break;
       fi
@@ -1363,6 +1413,13 @@ _selectAndSetupDevFn () {
 
         # Confirm that the user wants to reformat this partition
         _msg="${_confirmFormatEmptyPartMsg//XXX_PART_XXX/${_target_part}}";
+        _msg="${_msg//XXX_SIZE_XXX/${_selected_dev_gib_num}}";
+        _do_reformat="$(_cm2PromptUserFn "${_msg}" "${_prepPartHead}" 'o')";
+        [ "${_do_reformat}" = 'n' ] && return;
+      elif (( _exit_code == 3 )); then
+        # Non-blank but not-mountable partition
+        _do_encrypt="${_isMainLuks}";
+        _msg="${_confirmFormatNonEmptyPartMsg//XXX_PART_XXX/${_target_part}}";
         _msg="${_msg//XXX_SIZE_XXX/${_selected_dev_gib_num}}";
         _do_reformat="$(_cm2PromptUserFn "${_msg}" "${_prepPartHead}" 'o')";
         [ "${_do_reformat}" = 'n' ] && return;
@@ -1472,23 +1529,14 @@ _selectAndSetupDevFn () {
   # Call disk preparation script
   if [ "${_is_dev_part}" = 'y' ]; then
     if [ "${_do_reformat}" = 'y' ]; then
-      # Debugging.
-      _cm2EchoFn "${_formatDevExe}" "${_target_mount_point}" \
-        "${_do_encrypt}" "${_target_part}";
       _cm2WaitForCmdFn 'Preparing partition' "${_formatDevExe}" \
         "${_target_mount_point}" "${_do_encrypt}" "${_target_part}"
     else
-      # Debugging.
-      _cm2EchoFn "${_reuseDevExe}" "${_target_mount_point}" "${_do_encrypt}" \
-        "${_crypt_passphrase_str}" "${_target_part}";
       _cm2WaitForCmdFn 'Preparing partition' "${_reuseDevExe}" \
         "${_target_mount_point}" "${_do_encrypt}" "${_crypt_passphrase_str}" \
         "${_target_part}"
     fi
   elif [ "${_do_reformat}" = 'y' ]; then
-    # Debugging.
-    _cm2EchoFn "${_formatDevExe}" "${_target_mount_point}" "${_do_encrypt}" \
-      "${_selected_dev}";
     _cm2WaitForCmdFn 'Preparing disk' "${_formatDevExe}" \
       "${_target_mount_point}" "${_do_encrypt}" "${_selected_dev}"
   else
@@ -1600,15 +1648,16 @@ declare _binName _binDir _baseDir _baseName _assignList _cryptsetupExe \
   _prepDiskHead _confirmFormatBlankDiskMsg _confirmFormatOnePartDiskMsg \
   _confirmFormatMultiPartDiskMsg _cryptMismatchHead _cryptMismatchWarningMsg \
   _decryptPartHead _queryPassphraseMsg _badPassphraseHead _badPassphraseMsg \
-  _prepPartHead _confirmFormatEncryptedPartMsg _confirmFormatEmptyPartMsg \
-  _fsWarnStr _reusePartHead _chooseReusePartMsg _partInspectFailedHead \
-  _contentListFailureMsg _mountPointHead _mountAsDataPartMsg _chooseMountMsg \
-  _configOverviewHead _configOverviewMsg _finalConfirmHead \
-  _finalConfirmFormatPartMsg _finalConfirmReusePartMsg \
+  _prepPartHead _confirmFormatEncryptedPartNopassMsg \
+  _confirmFormatEmptyPartMsg _fsWarnStr _reusePartHead _chooseReusePartMsg \
+  _partInspectFailedHead _contentListFailureMsg _mountPointHead \
+  _mountAsDataPartMsg _chooseMountMsg _configOverviewHead _configOverviewMsg \
+  _finalConfirmHead _finalConfirmFormatPartMsg _finalConfirmReusePartMsg \
   _finalConfirmFormatDiskMsg _configSuccessHead _configSuccessMsg \
   _configFailedHead _configSoftFailureDiskMsg _configSoftFailurePartMsg \
   _configHardFailureDiskMsg _configHardFailurePartMsg \
-  _configLuksOverflowFailureMsg;
+  _configLuksOverflowFailureMsg _confirmFormatNonEmptyPartMsg \
+  _confirmFormatEncryptedPartMismatchMsg;
 
 # dev_file|mib_int|gib_num|is_part
 #   dev_file will always point to a device that actually exists, such as
