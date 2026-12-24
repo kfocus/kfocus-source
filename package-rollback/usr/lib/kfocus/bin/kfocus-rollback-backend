@@ -688,21 +688,33 @@ _checkMainUnallocSpaceFn () {
 # Throws    : none
 #
 _checkSetFlockFn () {
+  declare _orig_umask;
+
   # If needed, create and set permissions on _lockDir
   _ensureLockDirFn || {
     _logWrapFn 'err' 'Trouble creating lock dir';
     return 2;
   }
-  if ! [ -e "${_lockFile}" ]; then
-    install -m 644 /dev/null "${_lockFile}" || {
-      _logWrapFn 'err' "Could not install |${_lockFile}|!";
-      return 2;
-    }
-  fi
-  exec 211>"${_lockFile}" || {
+  _orig_umask="$(umask)" || {
+    _logWrapFn 'err' 'Could not get original umask!';
+    return 2;
+  }
+  umask 0077 || {
+    _logWrapFn 'err' 'Could not set restrictive umask!';
+    return 2;
+  }
+  exec 211>>"${_lockFile}" || {
     _logWrapFn 'err' 'Lock file permission denied!';
     return 2;
   };
+  umask "${_orig_umask}" || {
+    _logWrapFn 'err' 'Could not restore umask!';
+    return 2;
+  }
+  fdflags -s +cloexec 211 || {
+    _logWrapFn 'err' 'Could not set cloexec flag on lock file fd!';
+    return 2;
+  }
   flock -n -e 211 || {
     _logWrapFn 'info' "Cannot get lock on |${_lockFile}|!";
     return 1;
@@ -1184,11 +1196,11 @@ _deleteSnapshotFn () {
 #
 _ensureLockDirFn () {
   # shellcheck disable=SC2174
-  if ! mkdir -p -m 0755 "${_lockDir}"; then
+  if ! mkdir -p -m 0700 "${_lockDir}"; then
     _logWrapFn 'err' "Could not create |${_lockDir}|";
     return 2;
   fi
-  if ! chmod 0755 "${_lockDir}"; then
+  if ! chmod 0700 "${_lockDir}"; then
     _logWrapFn 'err' "Could not chmod 0755 on |${_lockDir}|";
     return 2;
   fi
@@ -2466,7 +2478,7 @@ _deleteSnapshotPublicFn () {
   _checkBtrfsStatusSetUpFn || _logExitFn 'warn' '1' \
     'BTRFS status is incompatible with deleting a snapshot!';
   _validateSnapshotIdFn "${1:-}" \
-    || _logWarnFn 'warn' '1' "Snapshot ID |${1:-}| is not valid!";
+    || _logExitFn 'warn' '1' "Snapshot ID |${1:-}| is not valid!";
 
   _deleteSnapshotFn "${1:-}";
   _return_code="$?";
@@ -2705,7 +2717,7 @@ _getSnapshotMetadataPublicFn () {
   _checkBtrfsStatusSetUpFn || _logExitFn 'warn' '1' \
     'BTRFS status is incompatible with getting snapshot metadata!';
   _validateSnapshotIdFn "${1:-}" \
-    || _logWarnFn 'warn' '1' "Snapshot ID |${1:-}| is not valid!";
+    || _logExitFn 'warn' '1' "Snapshot ID |${1:-}| is not valid!";
 
   _snapshot_id="${1:-}";
   _mode="${2:-}";
@@ -2771,7 +2783,7 @@ _getSnapshotMetadataPublicFn () {
 #
 _getSnapshotReasonPublicFn () {
   _validateSnapshotIdFn "${1:-}" \
-    || _logWarnFn 'warn' '1' "Snapshot ID |${1:-}| is not valid!";
+    || _logExitFn 'warn' '1' "Snapshot ID |${1:-}| is not valid!";
   _getSnapshotReasonFn "$@" \
     || _logExitFn 'err' '1' 'Could not get snapshot reason!';
 }
@@ -2799,7 +2811,7 @@ _makeSnapshotDispIdPublicFn () {
   declare _snapshot_id _snapshot_name _snapshot_datetime _snapshot_disp_id;
 
   _validateSnapshotIdFn "${1:-}" \
-    || _logWarnFn 'warn' '1' "Snapshot ID |${1:-}| is not valid!";
+    || _logExitFn 'warn' '1' "Snapshot ID |${1:-}| is not valid!";
   _snapshot_id="${1:-}";
 
   if [ -z "${_snapshot_id}" ]; then
@@ -3011,7 +3023,7 @@ _restoreSnapshotPublicFn () {
       'Boot disk space is too low to restore a snapshot!';
   }
   _validateSnapshotIdFn "${1:-}" \
-    || _logWarnFn 'warn' '1' "Snapshot ID |${1:-}| is not valid!";
+    || _logExitFn 'warn' '1' "Snapshot ID |${1:-}| is not valid!";
 
   _target_snapshot_id="${1:-}";
 
@@ -3232,7 +3244,7 @@ _setSnapshotMetadataPublicFn () {
   _checkBtrfsStatusSetUpFn || _logExitFn 'warn' '1' \
     'BTRFS status prevents setting snapshot metadata!';
   _validateSnapshotIdFn "${1:-}" \
-    || _logWarnFn 'warn' '1' "Snapshot ID |${1:-}| is not valid!";
+    || _logExitFn 'warn' '1' "Snapshot ID |${1:-}| is not valid!";
 
   _snapshot_id="${1:-}";
   _name_str="${2:-}";
@@ -3461,6 +3473,9 @@ if [[ "${BASH_SOURCE[0]}" == "${0}" ]]; then
   _binDir="$(   dirname  "${_binName}" )" || exit 101;
   _baseDir="$(  dirname  "${_binDir}"  )" || exit 101;
   _baseName="$( basename "${_binName}" )" || exit 101;
+
+  # Allow setting file descriptor flags
+  enable fdflags;
 
   # Import libs and assign more global vars
   _libTable=(

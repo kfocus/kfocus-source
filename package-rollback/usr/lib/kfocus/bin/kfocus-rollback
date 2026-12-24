@@ -1015,29 +1015,41 @@ _getBtrfsStatusFn () {
 ## BEGIN Define error and exit handling {
 _ensureLockDirFn () {
   # shellcheck disable=SC2174
-  if ! mkdir -p -m 0755 "${_lockDir}"; then
-    _logWrapFn 'err' "Could not create |${_lockDir}|";
+  if ! mkdir -p -m 0700 "${_lockDir}"; then
+    _cm2ErrStrFn "Could not create |${_lockDir}|";
     return 2;
   fi
-  if ! chmod 0755 "${_lockDir}"; then
-    _logWrapFn 'err' "Could not chmod 0755 on |${_lockDir}|";
+  if ! chmod 0700 "${_lockDir}"; then
+    _cm2ErrStrFn "Could not chmod 0755 on |${_lockDir}|";
     return 2;
   fi
 }
 
 _checkSetFlockFn () {
+  declare _orig_umask;
+
   _ensureLockDirFn || {
     _cm2ErrStrFn 'Trouble creating lock dir';
     return 2;
   }
-  if ! [ -e "${_lockFile}" ]; then
-    install -m 644 /dev/null "${_lockFile}" || {
-      _cm2ErrStrFn "Could not install |${_lockFile}|";
-      return 2;
-    }
-  fi
-  exec 211>"${_lockFile}" || {
+  _orig_umask="$(umask)" || {
+    _cm2ErrStrFn 'Could not get original umask!';
+    return 2;
+  }
+  umask 0077 || {
+    _cm2ErrStrFn 'Could not set restrictive umask!';
+    return 2;
+  }
+  exec 211>>"${_lockFile}" || {
     _cm2ErrStrFn 'Lock file permission denied';
+    return 2;
+  }
+  umask "${_orig_umask}" || {
+    _cm2ErrStrFn 'Could not restore umask!';
+    return 2;
+  }
+  fdflags -s +cloexec 211 || {
+    _cm2ErrStrFn 'Could not set cloexec flag on lock file fd!';
     return 2;
   }
   if ! flock -n -e 211; then
@@ -1578,7 +1590,7 @@ _mainFn () {
 
 ## BEGIN Declare and assign global vars {
 declare _binName _binDir _baseName _baseDir _libTable _assignList \
-  _btrfsExe _userName _lockDir _lockFile \
+  _btrfsExe _userName _userId _lockDir _lockFile \
   _rollbackBackendExe _btrfsOptimizeExe _escExe _winTitle _warnStr \
   _chooseModeMsg _chooseRestoreSnapshotMsg _chooseRestoreModeMsg \
   _totalRestoreConfirmMsg _rollbackSuccessfulMsg \
@@ -1595,9 +1607,14 @@ declare _binName _binDir _baseName _baseDir _libTable _assignList \
 
 _promptCmdList=( '_cm2PromptUserFn' '-i' 'kfocus-bug-rollback' );
 
-_lockDir="/run/user/$(id -u)/kfocus-rollback";
-_lockFile="${_lockDir}/kfocus-rollback.lock";
 _userName="$(id -un)";
+_userId="$(id -u)";
+if [ "${_userId}" = '0' ]; then
+  _lockDir="/run/kfocus-rollback";
+else
+  _lockDir="/run/user/${_userId}/kfocus-rollback";
+fi
+_lockFile="${_lockDir}/kfocus-rollback.lock";
 _warnStr='<b style="color:#da4453">';
 _winTitle='System Rollback';
 ## . END Declare and assign global vars }
@@ -1608,6 +1625,9 @@ if [[ "${BASH_SOURCE[0]}" == "${0}" ]]; then
   _binDir="$(   dirname  "${_binName}" )" || exit 101;
   _baseDir="$(  dirname  "${_binDir}"  )" || exit 101;
   _baseName="$( basename "${_binName}" )" || exit 101;
+
+  # Allow setting file descriptor flags
+  enable fdflags;
 
   # Import libs and assign more global vars
   _libTable=(
