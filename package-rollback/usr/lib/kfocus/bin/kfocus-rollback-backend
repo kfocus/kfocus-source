@@ -24,6 +24,7 @@
 # shellcheck source=../lib/rollback.2.source
 #
 set -u;
+export LC_ALL=C;
 
 ## BEGIN INITIALIZATION AND EXIT FUNCTIONS ==================================
 ## BEGIN Private _loadLibTableFn {
@@ -1230,7 +1231,7 @@ _ensureLockDirFn () {
     return 2;
   fi
   if ! chmod 0700 "${_lockDir}"; then
-    _logWrapFn 'err' "Could not chmod 0755 on |${_lockDir}|";
+    _logWrapFn 'err' "Could not chmod 0700 on |${_lockDir}|";
     return 2;
   fi
 }
@@ -2147,17 +2148,17 @@ _writeMetadbFn () {
   _err_msg='Cannot write to metadb: ';
 
   if ! [ -d "${_rb2MainDir}" ]; then
-    _wrapLogFn 'err' "${_err_msg} No main dir |${_rb2MainDir}|";
+    _logWrapFn 'err' "${_err_msg} No main dir |${_rb2MainDir}|";
     return 2;
   fi
 
   if [ -z "${_group_str}" ]; then
-    _wrapLogFn 'err' "${_err_msg} No group string provided.";
+    _logWrapFn 'err' "${_err_msg} No group string provided.";
     return 2;
   fi
 
   if [ -z "${_key_str}" ]; then
-    _wrapLogFn 'err' "${_err_msg} No key string provided.";
+    _logWrapFn 'err' "${_err_msg} No key string provided.";
     return 2;
   fi
 
@@ -3541,7 +3542,8 @@ if [[ "${BASH_SOURCE[0]}" == "${0}" ]]; then
   _baseName="$( basename "${_binName}" )" || exit 101;
 
   # Allow setting file descriptor flags
-  enable fdflags;
+  export BASH_LOADABLES_PATH='/usr/lib/bash';
+  enable fdflags || exit 101;
 
   # Import libs and assign more global vars
   _libTable=(

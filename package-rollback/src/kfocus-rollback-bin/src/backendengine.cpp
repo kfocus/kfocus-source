@@ -57,7 +57,7 @@ QMap<QString, QString> *BackendEngine::bootFsInfo() {
 }
 
 void BackendEngine::setBootFsInfo(QMap<QString, QString> *val) {
-    m_mainFsInfo = val;
+    m_bootFsInfo = val;
 }
 
 bool BackendEngine::inhibitClose() {
@@ -423,7 +423,6 @@ void BackendEngine::loadGlobalInfo() {
                 { QStringLiteral("unalloc"), QString::number(btrfsBootUnalloc, 'f', 1) + QStringLiteral("%") }
             }));
 
-            execEngine->deleteLater();
             m_snapshotSizeInfoPresent = m_calcSize;
             Q_EMIT snapshotSizeInfoPresentChanged();
 
@@ -434,6 +433,8 @@ void BackendEngine::loadGlobalInfo() {
                 Q_EMIT bulkDataListChanged();
                 m_bulkDataChecked = true;
             }
+
+            execEngine->deleteLater();
 
             Q_EMIT systemDataLoaded();
             m_updateInProgress = false;

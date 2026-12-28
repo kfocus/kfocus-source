@@ -942,7 +942,9 @@ _cm2EchoGraphicalLoginInfoFn() {
   if (( ${#_info_list[@]} > 1 )); then
     printf '%s;' "${_info_list[@]:0:${#_info_list[@]}-1}";
   fi
-  printf '%s\n' "${_info_list[${#_info_list[@]}-1]}";
+  if (( ${#_info_list[@]} > 0 )); then
+    printf '%s\n' "${_info_list[${#_info_list[@]}-1]}";
+  fi
 }
 
 _cm2SudoEnvFn () {

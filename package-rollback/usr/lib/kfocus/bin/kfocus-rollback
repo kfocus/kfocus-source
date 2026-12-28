@@ -20,7 +20,7 @@ set -u;
 
 ## BEGIN _stderrFn {
 _stderrFn () {
-  2>&1 echo "${_baseName} $*";
+  1>&2 echo "${_baseName} $*";
 }
 ## . END _stderrFn }
 
@@ -1022,7 +1022,7 @@ _ensureLockDirFn () {
     return 2;
   fi
   if ! chmod 0700 "${_lockDir}"; then
-    _cm2ErrStrFn "Could not chmod 0755 on |${_lockDir}|";
+    _cm2ErrStrFn "Could not chmod 0700 on |${_lockDir}|";
     return 2;
   fi
 }
@@ -1640,7 +1640,8 @@ if [[ "${BASH_SOURCE[0]}" == "${0}" ]]; then
   _baseName="$( basename "${_binName}" )" || exit 101;
 
   # Allow setting file descriptor flags
-  enable fdflags;
+  export BASH_LOADABLES_PATH='/usr/lib/bash';
+  enable fdflags || exit 101;
 
   # Import libs and assign more global vars
   _libTable=(

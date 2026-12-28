@@ -17,6 +17,7 @@ Build-Depends:       cmake,
 
 Package:      kfocus-rollback
 Architecture: any
+Pre-Depends:  bash-builtins
 Depends:      ${misc:Depends}, ${shlibs:Depends},
               breeze-icon-theme,
               btdu,
@@ -27,8 +28,7 @@ Depends:      ${misc:Depends}, ${shlibs:Depends},
               pkexec,
               polkitd,
               python3-btrfs,
-              whiptail,
-              bash-builtins
+              whiptail
 Recommends:   plasma-welcome
 Description:  Kubuntu Focus System Rollback
  This package provides advanced, user-friendly system snapshotting and
