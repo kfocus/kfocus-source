@@ -866,23 +866,41 @@ _createSnapshotFn () {
 # Throws    : none
 #
 _defragmentFn () {
-  declare _frag_report _frag_count_list _target_frag_list _frag_file_list \
-    _defrag_file_list _report_idx _btdu_report _btdu_val_list \
-    _btdu_file_list _file_size _unreachable_size _clean_file_list \
-    _defrag_list_idx _merge_yn _clean_list_idx _current_file;
+  declare _frag_count_list _target_frag_list _frag_file_list \
+    _defrag_file_list _report_idx _btdu_val_list _btdu_report_val \
+    _btdu_file_list _file_size _clean_file_list \
+    _defrag_list_idx _merge_yn _clean_list_idx _current_file _frag_count_int \
+    _target_frag_int _frag_file_str _btdu_report_file _;
 
-  # Get report of file fragmentation on main filesystem, sorted by excessive
-  # fragments
-  _frag_report="$(_getMainFragReportFn)" || {
+  # Get report of file fragmentation on main filesystem, sorted by
+  #   excessive fragments
+  _frag_count_list=()
+  _target_frag_list=()
+  _frag_file_list=()
+
+  # Need pipefail for checking exit status of the _getMainFragReportFn
+  #   pipeline
+  set -o pipefail;
+
+  while IFS='|' \
+    read -r -d '' _ _frag_count_int _target_frag_int _frag_file_str; do
+    [[ "${_frag_count_int}" =~ ^(0|[1-9][0-9]+)$ ]] || continue;
+    [[ "${_target_frag_int}" =~ ^(0|[1-9][0-9]+)$ ]] || continue;
+    _frag_count_list+=( "${_frag_count_int}" );
+    _target_frag_list+=( "${_target_frag_int}" );
+    _frag_file_list+=( "${_frag_file_str}" );
+  done < <(_getMainFragReportFn | sort -nrz);
+
+  # PID of process substitution is in "$!"
+  wait "$!";
+  # And now the exit status of the process substitution is in "$?"
+  # shellcheck disable=SC2181
+  if [ "$?" != '0' ]; then
     _logWrapFn 'err' 'Defragment operation halted, could not get main frag report!';
     return 1;
-  }
-  _frag_report="$(sort -nr <<< "${_frag_report}")";
+  fi
 
-  # Split fragmentation report into frag count, ideal frag count, and files
-  readarray -t _frag_count_list  < <(cut -d'|' -f2 <<< "${_frag_report}");
-  readarray -t _target_frag_list < <(cut -d'|' -f3 <<< "${_frag_report}");
-  readarray -t _frag_file_list   < <(cut -d'|' -f4 <<< "${_frag_report}");
+  set +o pipefail;
 
   # Get list of all files with more fragments than ideal
   _defrag_file_list=();
@@ -904,19 +922,26 @@ _defragmentFn () {
   fi
 
   # Get report of unreachable space, sorted by quantity
-  _btdu_report="$(_getMainBtduReportFn)" || {
+  _btdu_val_list=()
+  _btdu_file_list=()
+
+  set -o pipefail;
+
+  while IFS='|' read -r _btdu_report_val _btdu_report_file; do
+    [[ "${_btdu_report_val}" =~ ^(0|[1-9][0-9]+)$ ]] || continue;
+    _btdu_val_list+=( "${_btdu_report_val}" );
+    printf -v "${_btdu_report_file}" '%b' "${_btdu_report_file}";
+    _btdu_file_list+=( "${_btdu_report_file}" );
+  done < <(_getBtduUnreachableSpaceInfoFn | sort -nr);
+
+  wait "$!";
+  # shellcheck disable=SC2181
+  if [ "$?" != '0' ]; then
     _logWrapFn 'err' 'Defragment operation halted, could not get main btdu report!';
     return 1;
-  }
-  _btdu_report="$(
-      grep '<UNREACHABLE>' <<< "${_btdu_report}" \
-      | sort -nr \
-      | sed 's|/<SINGLE>/<DATA>/<UNREACHABLE>||; /<ERROR>/d'
-  )";
+  fi
 
-  # Split report into unreachable space and files
-  readarray -t _btdu_val_list < <(cut -f1 <<< "${_btdu_report}");
-  readarray -t _btdu_file_list < <(cut -f2 <<< "${_btdu_report}");
+  set +o pipefail
 
   # Get list of all files with unreachable space greater than 15% of file size
   _clean_file_list=();
@@ -926,9 +951,12 @@ _defragmentFn () {
 
     if [ -f "${_current_file}" ]; then
       _file_size="$(du -b "${_current_file}" | cut -f1)";
-      (( _unreachable_size = _btdu_val_list[_report_idx] * 1024 ));
 
-      if [ "$(bc -l <<< "scale=2; (${_unreachable_size} / ${_file_size}) > 0.15")" \
+      # Technically can try to divide by zero, but bc's behavior in that
+      #   situation is correct here
+      if [ "$(bc -l <<< \
+        "scale=2; (${_btdu_val_list[_report_idx]} / ${_file_size}) > 0.15" \
+        2>/dev/null)" \
         = '1' ]; then
         _clean_file_list+=( "${_current_file}" );
       fi
@@ -959,8 +987,9 @@ _defragmentFn () {
   done
 
   # Defragment all files in clean list, use lzo compression
-  if (( ${#_defrag_file_list[@]} > 0 )); then
-    "${_btrfsExe}" filesystem defragment -clzo "${_clean_file_list[@]}" || {
+  if (( ${#_clean_file_list[@]} > 0 )); then
+    "${_btrfsExe}" filesystem defragment -clzo \
+      -- "${_clean_file_list[@]}" || {
       _logWrapFn 'emerg' 'Defragment operation failed!';
       return 2;
     }
@@ -1341,22 +1370,58 @@ _getBulkDirIdxListFn () {
 }
 ## . END private _getBulkDirIdxListFn }
 
-## BEGIN private _getMainBtduReportFn {
-# Summary   : _getMainBtduReportFn
-# Purpose   : Gets a detailed report on the disk usage of individual files on
-#             the main filesystem.
-# Example   : _getMainBtduReportFn
+## BEGIN private _getBtduUnreachableSpaceInfoFn {
+# Summary   : _getBtduUnreachableSpaceInfoFn
+# Purpose   : Gets all files with unreachable space, and the quantity of that
+#             unreachable space, on the main filesystem.
+# Example   : _getBtduUnreachableSpaceInfoFn
 # Arguments : none
 # Globals   : _rb2MainDir
-# Outputs   : The report generated by btdu.
+# Outputs   : A newline-separated list of pipe-separated size/path pairs. Each
+#             file path may contain backslash-escaped chars such as newlines,
+#             so 'printf %b' should be used to convert them to real paths.
 # Returns   : 0 on success, 1 on failure
 # Throws    : none
 #
-_getMainBtduReportFn () {
+_getBtduUnreachableSpaceInfoFn () {
+  declare _jq_script_str;
+
+  _jq_script_str="$(cat <<'EOF'
+.root.data.represented.samples as $samples |
+.totalSize as $size |
+def parse_paths($prefix):
+  select(.name != "\u0000ERROR") |
+  (if $prefix == "/" then "/\(.name)" else "\($prefix)/\(.name)" end) as $path |
+  if .children == [] then
+    "\(($size / $samples) * .data.represented.samples | ceil)|\($path)"
+  else
+    .children[] | parse_paths($path)
+  end
+;
+[
+  [
+    [
+      .root.children[] | select(.name == "\u0000SINGLE")
+    ][0].children[] |
+    select(.name == "\u0000DATA")
+  ][0].children[] |
+  select(.name == "\u0000UNREACHABLE")
+][0] as $root |
+$root.children[] |
+parse_paths("/")
+EOF
+  )"
+
+  sudo btdu --export=- --min-resolution=1M --headless \
+    "${_rb2MainDir}" | jq --ascii-output "${_jq_script_str}" \
+    | sed 's/^"//g; s/"$//g'
+
+
+
   LC_ALL='C' "${_btduExe}" --du --min-resolution=1M --headless \
     "${_rb2MainDir}" || return 1;
 }
-## . END private _getMainBtduReportFn }
+## . END private _getBtduUnreachableSpaceInfoFn }
 
 ## BEGIN private _getMainFragReportFn {
 # Summary   : _getMainFragReportFn
@@ -1518,7 +1583,8 @@ _getSnapshotReasonFn () {
 
   # Migrate reason to metadb if stored old-style inside the snapshot
   if [ -z "${_snapshot_reason_raw}" ]; then
-    if [ -f "${_snapshot_reason_file}" ]; then
+    if [ -f "${_snapshot_reason_file}" ] \
+      && ! [ -L "${_snapshot_reason_file}" ]; then
       _snapshot_reason_raw="$(cat "${_snapshot_reason_file}")";
     else
       _snapshot_reason_raw='';
@@ -2407,7 +2473,7 @@ _compareStatePublicFn () {
     'Specified target state dir does not exist or is not a dir!';
 
   # Diff directories, return filenames only
-  "${_diffExe}" -r --brief "${_source_state_dir}" "${_target_state_dir}";
+  "${_diffExe}" -r --brief -- "${_source_state_dir}" "${_target_state_dir}";
 }
 ## . END _compareStatePublicFn }
 

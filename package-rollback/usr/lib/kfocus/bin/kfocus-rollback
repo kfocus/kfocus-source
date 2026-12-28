@@ -1,6 +1,6 @@
 #!/bin/bash
 #
-# Copyright 2019-2024 MindShare Inc.
+# Copyright 2019-2026 MindShare Inc.
 #
 # Written for the Kubuntu Focus by M. Mikowski and A. Rainbolt.
 #
@@ -798,6 +798,8 @@ EOF
   )";
 
   _alreadyOpenMsg="The System Rollback Dashboard is already open.";
+  _lockFileTroubleMsg='An issue was encountered creating a lock file.';
+  _lockDirTroubleMsg='An issue was encountered creating a lock file dir.';
 }
 ## . END _assignGlobalUiVarsFn }
 
@@ -1030,7 +1032,7 @@ _checkSetFlockFn () {
 
   _ensureLockDirFn || {
     _cm2ErrStrFn 'Trouble creating lock dir';
-    return 2;
+    return 3;
   }
   _orig_umask="$(umask)" || {
     _cm2ErrStrFn 'Could not get original umask!';
@@ -1075,12 +1077,20 @@ _mainFn () {
     _snapshot_name _snapshot_desc _snapshot_desc_line _exit_int \
     _restored_snapshot_name _restored_snapshot_date \
     _restored_snapshot_reason _restored_snapshot_disp_id \
-    _pin_status_str _pin_other_status_str _new_is_pinned _optimize_mode_str;
+    _pin_status_str _pin_other_status_str _new_is_pinned _optimize_mode_str _flock_exit_code;
 
-  _checkSetFlockFn || {
+  _checkSetFlockFn;
+  _flock_exit_code="$?";
+  if [ "${_flock_exit_code}" = '1' ]; then
     "${_promptCmdList[@]}" "${_alreadyOpenMsg}" "${_winTitle}";
     exit;
-  }
+  elif [ "${_flock_exit_code}" = '2' ]; then
+    "${_promptCmdList[@]}" "${_lockFileTroubleMsg}" "${_winTitle}";
+    exit;
+  elif [ "${_flock_exit_code}" = '3' ]; then
+    "${_promptCmdList[@]}" "${_lockDirTroubleMsg}" "${_winTitle}";
+    exit;
+  fi
 
   _arg_str="${1:-}";
   _btrfs_status_str="$(_getBtrfsStatusFn)";
@@ -1603,7 +1613,8 @@ declare _binName _binDir _baseName _baseDir _libTable _assignList \
   _restoreFailedMsg _deletionFailedMsg _creationFailedMsg _pinSwitchFailedMsg \
   _editFailedMsg _deletePinnedSnapshotRefusedMsg \
   _criticalErrorMsg _operationCancelledMsg _alreadyOpenMsg _lowDiskMsg \
-  _lowBootMsg _rollbackBinExe _rollbackSetExe _promptCmdList;
+  _lowBootMsg _rollbackBinExe _rollbackSetExe _promptCmdList \
+  _lockFileTroubleMsg _lockDirTroubleMsg;
 
 _promptCmdList=( '_cm2PromptUserFn' '-i' 'kfocus-bug-rollback' );
 
@@ -1611,6 +1622,8 @@ _userName="$(id -un)";
 _userId="$(id -u)";
 if [ "${_userId}" = '0' ]; then
   _lockDir="/run/kfocus-rollback";
+elif [ -n "${XDG_RUNTIME_DIR:-}" ]; then
+  _lockDir="${XDG_RUNTIME_DIR}/kfocus-rollback";
 else
   _lockDir="/run/user/${_userId}/kfocus-rollback";
 fi

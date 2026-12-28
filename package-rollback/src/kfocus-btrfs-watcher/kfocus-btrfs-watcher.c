@@ -62,7 +62,7 @@ enum fs_info {
 
 void signal_handler(int signal_num) {
   if (access(TIMER_RESET_FIFO_PATH, F_OK) == 0) {
-    /* If this fails, oh well. We could print a warning but it would be a bit
+    /* If this fails, oh well. We could print a warning, but it would be a bit
      * tricky since we can't use printf here. */
     unlink(TIMER_RESET_FIFO_PATH);
   }
@@ -140,7 +140,7 @@ int get_poll_timeout(struct timespec *debounce_ts_list,
     }
     if (timespec_compare_ge(debounce_max_ts_list[i], ts)) {
       current_timeout = (int)(((debounce_max_ts_list[i].tv_sec - ts.tv_sec)
-        * 1000) + ((debounce_ts_list[i].tv_nsec - ts.tv_nsec) / 1000000));
+        * 1000) + ((debounce_max_ts_list[i].tv_nsec - ts.tv_nsec) / 1000000));
       if (current_timeout < solve_timeout_ms) {
         solve_timeout_ms = current_timeout;
       }
@@ -322,6 +322,8 @@ int main(int argc, char **argv) {
   char *reset_fifo_drain = NULL;
   ssize_t reset_fifo_drain_readlen = 0;
 
+  memset(fanbuf, 0, 4096);
+
   /* Set up a signal handler */
   act.sa_handler = signal_handler;
   sigemptyset(&act.sa_mask);
@@ -337,7 +339,7 @@ int main(int argc, char **argv) {
       exit(1);
     }
   }
-  if (mkfifo(TIMER_RESET_FIFO_PATH, 0644) != 0) {
+  if (mkfifo(TIMER_RESET_FIFO_PATH, 0600) != 0) {
     perror("Cannot create timer reset FIFO");
     exit(1);
   }
@@ -563,8 +565,6 @@ int main(int argc, char **argv) {
       if ((fs_size_list[i] - fs_alloc) >= fs_alloc_threshold_list[i]) {
         continue;
       }
-
-      close(fem->fd);
 
       /* Unallocated space is insufficient, display a warning to the user if
        * we haven't displayed one within the last hour */
