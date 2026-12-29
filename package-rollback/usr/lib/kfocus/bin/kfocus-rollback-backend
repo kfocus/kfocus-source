@@ -968,10 +968,11 @@ _defragmentFn () {
     _current_file="${_btdu_file_list[_report_idx]}";
 
     if [ -f "${_current_file}" ]; then
-      _file_size="$(du -b "${_current_file}" | cut -f1)";
+      _file_size="$(stat -c '%s' -- "${_current_file}")";
+      [[ "${_file_size}" =~ ^(0|[1-9][0-9]*)$ ]] || _file_size='0';
 
-      # Technically can try to divide by zero, but bc's behavior in that
-      #   situation is correct here
+      # This may try to divide by zero, but bc's behavior in that situation is
+      #   correct here
       if [ "$(bc -l <<< \
         "scale=2; (${_btdu_val_list[_report_idx]} / ${_file_size}) > 0.15" \
         2>/dev/null)" \
@@ -1395,9 +1396,7 @@ _getBulkDirIdxListFn () {
 # Example   : _getBtduUnreachableSpaceInfoFn
 # Arguments : none
 # Globals   : _rb2MainDir
-# Outputs   : A newline-separated list of pipe-separated size/path pairs. Each
-#             file path may contain backslash-escaped chars such as newlines,
-#             so 'printf %b' should be used to convert them to real paths.
+# Outputs   : A NUL-separated list of pipe-separated size/path pairs.
 # Returns   : 0 on success, 1 on failure
 # Throws    : none
 #
@@ -1405,15 +1404,15 @@ _getBtduUnreachableSpaceInfoFn () {
   declare _jq_script_str;
 
   _jq_script_str="$(cat <<'EOF'
-[.root.data.represented.samples // 1, 1] | max) as $samples |
-.totalSize // 0 as $size |
+([.root.data.represented.samples // 1, 1] | max) as $samples |
+(.totalSize // 0) as $size |
 def parse_paths($prefix):
   select(.name | type == "string") |
   select(.children | type == "array") |
-  select(.name != "\u0000ERROR") |
+  select(.name | contains("\u0000") | not) |
   (if $prefix == "/" then "/\(.name)" else "\($prefix)/\(.name)" end) as $path |
   if .children == [] then
-    "\(($size / $samples) * .data.represented.samples | ceil)|\($fsprefix)\($path)"
+    "\(($size / $samples) * (.data.represented.samples // 0) | ceil)|\($fsprefix)\($path)"
   else
     .children[] | parse_paths($path)
   end
