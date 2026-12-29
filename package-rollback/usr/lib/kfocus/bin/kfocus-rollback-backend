@@ -869,9 +869,9 @@ _createSnapshotFn () {
 _defragmentFn () {
   declare _frag_count_list _target_frag_list _frag_file_list \
     _defrag_file_list _report_idx _btdu_val_list _btdu_report_val \
-    _btdu_file_list _file_size _clean_file_list \
-    _defrag_list_idx _merge_yn _clean_list_idx _current_file _frag_count_int \
-    _target_frag_int _frag_file_str _btdu_report_file _;
+    _btdu_file_list _file_size _clean_file_list _defrag_list_idx _merge_yn \
+    _clean_list_idx _current_file _frag_count_int _target_frag_int \
+    _frag_file_str _btdu_report_file _btdu_report_chunk _frag_report_chunk;
 
   # Get report of file fragmentation on main filesystem, sorted by
   #   excessive fragments
@@ -883,10 +883,22 @@ _defragmentFn () {
   #   pipeline
   set -o pipefail;
 
-  while IFS='|' \
-    read -r -d '' _ _frag_count_int _target_frag_int _frag_file_str; do
-    [[ "${_frag_count_int}" =~ ^(0|[1-9][0-9]+)$ ]] || continue;
-    [[ "${_target_frag_int}" =~ ^(0|[1-9][0-9]+)$ ]] || continue;
+  while IFS='' read -r -d '' _frag_report_chunk; do
+    # Not using "IFS='|' read -r -a _bit_list" because that will mangle any
+    #   file names that end in '|'.
+    #
+    # First field is discarded as it is used only for sorting.
+    _frag_report_chunk="${_frag_report_chunk#*|}";
+
+    _frag_count_int="${_frag_report_chunk%%|*}";
+    _frag_report_chunk="${_frag_report_chunk#*|}";
+
+    _target_frag_int="${_frag_report_chunk%%|*}";
+    _frag_file_str="${_frag_report_chunk#*|}";
+
+    [[ "${_frag_count_int}" =~ ^(0|[1-9][0-9]*)$ ]] || continue;
+    [[ "${_target_frag_int}" =~ ^(0|[1-9][0-9]*)$ ]] || continue;
+
     _frag_count_list+=( "${_frag_count_int}" );
     _target_frag_list+=( "${_target_frag_int}" );
     _frag_file_list+=( "${_frag_file_str}" );
@@ -928,12 +940,17 @@ _defragmentFn () {
 
   set -o pipefail;
 
-  while IFS='|' read -r _btdu_report_val _btdu_report_file; do
-    [[ "${_btdu_report_val}" =~ ^(0|[1-9][0-9]+)$ ]] || continue;
+  while IFS='' read -r -d '' _btdu_report_chunk; do
+    # Not using "IFS='|' read -r -a _bit_list" because that will mangle any
+    #   file names that end in '|'.
+    _btdu_report_val="${_btdu_report_chunk%%|*}";
+    _btdu_report_file="${_btdu_report_chunk#*|}";
+
+    [[ "${_btdu_report_val}" =~ ^(0|[1-9][0-9]*)$ ]] || continue;
+
     _btdu_val_list+=( "${_btdu_report_val}" );
-    printf -v "${_btdu_report_file}" '%b' "${_btdu_report_file}";
     _btdu_file_list+=( "${_btdu_report_file}" );
-  done < <(_getBtduUnreachableSpaceInfoFn | sort -nr);
+  done < <(_getBtduUnreachableSpaceInfoFn | sort -nrz);
 
   wait "$!";
   # shellcheck disable=SC2181
@@ -997,7 +1014,7 @@ _defragmentFn () {
   fi
 
   _logWrapFn 'notice' \
-    "Defragmented |${#_defrag_file_list[@]}| files on main filesystem.";
+    "Defragmented |${#_clean_file_list[@]}| files on main filesystem.";
 }
 ## . END private _defragmentFn }
 
@@ -1388,13 +1405,15 @@ _getBtduUnreachableSpaceInfoFn () {
   declare _jq_script_str;
 
   _jq_script_str="$(cat <<'EOF'
-.root.data.represented.samples as $samples |
-.totalSize as $size |
+[.root.data.represented.samples // 1, 1] | max) as $samples |
+.totalSize // 0 as $size |
 def parse_paths($prefix):
+  select(.name | type == "string") |
+  select(.children | type == "array") |
   select(.name != "\u0000ERROR") |
   (if $prefix == "/" then "/\(.name)" else "\($prefix)/\(.name)" end) as $path |
   if .children == [] then
-    "\(($size / $samples) * .data.represented.samples | ceil)|\($path)"
+    "\(($size / $samples) * .data.represented.samples | ceil)|\($fsprefix)\($path)"
   else
     .children[] | parse_paths($path)
   end
@@ -1402,25 +1421,20 @@ def parse_paths($prefix):
 [
   [
     [
-      .root.children[] | select(.name == "\u0000SINGLE")
-    ][0].children[] |
+      .root.children[]? // empty | select(.name == "\u0000SINGLE")
+    ][0].children[]? // empty |
     select(.name == "\u0000DATA")
-  ][0].children[] |
+  ][0].children[]? // empty |
   select(.name == "\u0000UNREACHABLE")
 ][0] as $root |
-$root.children[] |
+$root.children[]? // empty |
 parse_paths("/")
 EOF
-  )"
+  )";
 
-  sudo btdu --export=- --min-resolution=1M --headless \
-    "${_rb2MainDir}" | jq --ascii-output "${_jq_script_str}" \
-    | sed 's/^"//g; s/"$//g'
-
-
-
-  LC_ALL='C' "${_btduExe}" --du --min-resolution=1M --headless \
-    "${_rb2MainDir}" || return 1;
+  "${_btduExe}" --export=- --min-resolution=1M --headless \
+    "${_rb2MainDir}" | "${_jqExe}" --arg 'fsprefix' "${_rb2MainDir}" \
+    --raw-output0 "${_jq_script_str}";
 }
 ## . END private _getBtduUnreachableSpaceInfoFn }
 
@@ -1756,13 +1770,13 @@ _promptAllUsersFn () {
     _uid="${_uname_uid_list[1]}";
 
     # Switch to user and send message
-    sudo -u "${_uname}" \
+    timeout --kill-after=5 5 sudo -u "${_uname}" \
       XDG_RUNTIME_DIR="/run/user/${_uid}" \
       DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/${_uid}/bus" \
-      dbus-send --print-reply --session \
+      dbus-send --type=method_call --session \
         --dest=org.kfocus.FocusRxDispatch.launcher / \
         "org.kfocus.FocusRxDispatch.launcher.${_mode}" \
-        "string:${_msg}";
+        "string:${_msg}" </dev/null >/dev/null 2>/dev/null & disown;
   done
 }
 ## . END private _promptAllUsersFn }
@@ -3447,7 +3461,16 @@ _mainFn () {
     _checkSetFlockFn;
     case "$?" in
       0) break ;;
-      1) sleep "${_sleep_int}" ;;
+      1)
+        # For calls used only in apt hooks, bail out without an error if the
+        #   lock can't be acquired after about 30 seconds. When _sleep_int is
+        #   8, we've slept for 1+2+3+4+5+6+7 = 28 seconds already.
+        if [[ "${_mode_str}" =~ ^(aptSnapshot|checkBulkDirs)$ ]] \
+          && [ "${_sleep_int}" = '8' ]; then
+          _logExitFn 'warn' '0' 'Apt hook timed out getting lock file!';
+        fi
+        sleep "${_sleep_int}"
+        ;;
       *) _logExitFn 'err' '1' 'Irrecoverable error getting lock file!' ;;
     esac
     if (( _sleep_int < 10 )); then
@@ -3510,7 +3533,7 @@ declare _binName _binDir _baseName _baseDir _btrfsStatus _lockDir \
   _lowDiskWithHomeMsg _lowDiskWithoutHomeMsg _lowBootMsg _inconsistentMsg \
   _btrfsExe _btduExe _filefragExe _btrfsBalanceExe _kwriteconfig6Exe \
   _kreadconfig6Exe _diffExe _legacySnapshotReasonFile _bulkLocationPathList \
-  _bulkLocationNameList _bulkLocationSeenFile _bulkDataWarnMsg;
+  _bulkLocationNameList _bulkLocationSeenFile _bulkDataWarnMsg _jqExe;
 
 _btrfsStatus='';
 _legacySnapshotReasonFile='/var/lib/kfocus/rollback_snapshot_reason';
@@ -3563,6 +3586,7 @@ if [[ "${BASH_SOURCE[0]}" == "${0}" ]]; then
     "_filefragExe|${_binDir}/kfocus-report-filefrag"
     '_kwriteconfig6Exe|/usr/bin/kwriteconfig6'
     '_kreadconfig6Exe|/usr/bin/kreadconfig6'
+    '_jqExe|/usr/bin/jq'
   );
 
   if ! _cm2AssignExeVarsFn "${_assignList[@]}"; then

@@ -139,7 +139,6 @@ _mainFn () {
 
   case "${_mode_str}" in
     'checkBootUnallocSpace')   _dispatchFn 'checkBootUnallocSpace';;
-    'checkBulkDirs')           _dispatchFn 'checkBulkDirs';;
     'checkMainUnallocSpace')   _dispatchFn 'checkMainUnallocSpace';;
     'getBaseSnapshotMetadata') _dispatchFn 'getBaseSnapshotMetadata' "${1:-}";;
     'getBootMinUnalloc')       _dispatchFn 'getBootMinUnalloc';;

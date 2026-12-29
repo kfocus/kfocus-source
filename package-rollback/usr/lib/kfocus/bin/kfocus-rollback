@@ -1086,10 +1086,10 @@ _mainFn () {
     exit;
   elif [ "${_flock_exit_code}" = '2' ]; then
     "${_promptCmdList[@]}" "${_lockFileTroubleMsg}" "${_winTitle}";
-    exit;
+    exit 1;
   elif [ "${_flock_exit_code}" = '3' ]; then
     "${_promptCmdList[@]}" "${_lockDirTroubleMsg}" "${_winTitle}";
-    exit;
+    exit 1;
   fi
 
   _arg_str="${1:-}";
