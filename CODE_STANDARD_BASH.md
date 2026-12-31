@@ -7,47 +7,173 @@ Guide][_0090], but there are some significant differences.
 
 ## Table of Contents
 + 1 [When to use Bash](#1-when)
-+ 2 [File Setup](#2-filesetup)
-  + 2.1 [Example App](#2-1-filesetup-example)
-  + 2.2 [File Extensions](#2-2-filesetup-extensions)
-  + 2.3 [File Headers](#2-3-filesetup-headers)
-  + 2.4 [File Structure](#2-4-filesetup-structure)
-  + 2.5 [Common Routines](#2-5-filesetup-common)
-  + 2.6 [Strategies](#2-6-filesetup-strategies)
-+ 3 [Output, Exit, and Return Values](#3-output)
-+ 4 [Syntax](#4-syntax)
-  + 4.1 [Spaces](#4-1-syntax-spaces)
-  + 4.2 [Variable Declaration and Assignment](#4-2-syntax-vars)
-  + 4.3 [Function Declaration](#4-3-syntax-functions)
-+ 5 [Comments](#5-comments)
-  + 5.1 [Single-Line Comments](#5-1-comments-single)
-  + 5.2 [Multi-Line Comments](#5-2-comments-multi)
-  + 5.3 [TODO Comments](#5-3-comments-todo)
-  + 5.4 [Block Comments](#5-4-comments-block)
++ 2 [Grammar Definitions](#3-grammar)
+  + 2.1 Tokens
+  + 2.2 Expressions
+  + 2.3 Declarations
+  + 2.4 Statements
+  + 2.5 Blocks
+  + 2.6 Control Structures
+  + 2.7 Directives
++ 3 [File Setup](#3-filesetup)
+  + 3.1 [Example App](#3-1-filesetup-example)
+  + 3.2 [File Extensions](#3-2-filesetup-extensions)
+  + 3.3 [File Headers](#3-3-filesetup-headers)
+  + 3.4 [File Structure](#3-4-filesetup-structure)
+  + 3.5 [Common Routines](#3-5-filesetup-common)
+  + 3.6 [Strategies](#3-6-filesetup-strategies)
++ 4 [Output, Exit, and Return Values](#4-output)
++ 5 [Syntax](#5-syntax)
+  + 5.1 [Spaces](#5-1-syntax-spaces)
+  + 5.2 [Variable Declaration and Assignment](#5-2-syntax-vars)
+  + 5.3 [Function Declaration](#5-3-syntax-functions)
++ 6 [Comments](#6-comments)
+  + 6.1 [Single-Line Comments](#6-1-comments-single)
+  + 6.2 [Multi-Line Comments](#6-2-comments-multi)
+  + 6.3 [TODO Comments](#6-3-comments-todo)
+  + 6.4 [Block Comments](#6-4-comments-block)
 
 ## 1. When to use Bash {#1-when}
-+ Bash is the only shell scripting language permitted for executables, except
-  in the case of legacy Debian packaging that may require Bourne shell.
++ Bash is the only shell scripting language permitted for executables, except in
+  the case of legacy Debian packaging that may require Bourne shell.
 + Use Bash for wrapper scripts, Debian package scripts, small utilities, and
   scripts that glue together many other executables and utilities.
 + Avoid scripts that string together more than two `kdialog` windows. Instead,
   prefer C++ or PyQt to create a KDE-compatible single-window interface.
 + Avoid using Bash if performance is important.
 
-## 2. File Setup {#2-filesetup}
-### 2.1 Example App {#2-1-filesetup-example}
+## 2 Grammar Definitions
+Before we get into the standard, let's first identify the grammar of
+launguages using JavaScript examples.
+
+Language is created using building blocks. These include, from smallest to
+largest: Tokens, Expressions, Declarations, Statements, Blocks, Control
+Structures, and Directives.
+
+### 2.1 Tokens
+Also called "Lexical Elements," tokens are the the "vocabulary" or smallest
+meaningful units of a language, governed by the language's grammar. These
+include:
+
++ Keywords like `if` or `return` that have meaning in the language. These are
+  also often called "reservered words."
++ Symbols, also called Identifiers, are variable names or block labels. For
+  example, in the expression `int = 3`, `int` is the variable.
++ Literal values such as `42` or `hello`.
++ Operators:
+  + Assignment like `=` used to assign values.
+  + Comparison like `===`, `<`, or `>=` used to compare values.
+  + Modifiers  like `+`, `-`, or `++` use to change values.
++ Delimiters like `;` or `,` used to separate expression or fields.
+
+### 2.2 Expressions
+Expressions are combinations of literal values, variables, and operators that
+evaluate to produce a single value. Unlike statements, expressions are
+"phrases" that answer a question rather than give a command. Examples include
+`1 + 2`, or `int <= 23` or `getActiveColorFn()`.
+
+### 2.3 Declarations
+A declaration defines one or more proprties of a Symbol. In JavaScript,
+declarations define scope, mutability, value, and type. See 2.1.5, Blocks, for
+an example of scope declaration.
+
+TODO: REWRITE IN BASH
+```javascript
+// Code 2.3-1: Declarations
+let xInt, yInt;          // Declare scope, mutability
+let fooInt     = 2;      // Declare scope, mutability, value, type
+const nameStr  = 'fred'; // "
+let myList     = [];     // "
+function fooFn () {}     // "
+
+// Declaration of a label
+MY_LABEL: { console.log( 'inside MY_LABEL block' ); }
+```
+
+### 2.4 Statements
+Statements are complete, standalone instructions that direct the change of a
+state or an action. In JavaScript, every statement can and should be terminated
+by a semicolon.
+
+TODO: REWRITE IN BASH
+```javascript
+// Code 2.4-1: Statemeents
+let xInt = 25;                // Assignments are also statements
+console.log( 'Hello world' ); // This statement prints to the console
+
+// Declare and define a function named 'fn'
+function fooFn () {
+  return 33; // This is a statement inside a function
+}
+```
+
+### 2.5 Blocks
+Blocks are containers that group multiple statements and declarations into a
+single unit. They may be used to contain the scope of a variable and to group
+together expressions that should occur only when a condition is met.
+
+in JavaScript, all blocks are defined by curly braces. The scope of a variable
+or label is determined by where its existence is declared.
+
+TODO: REWRITE IN BASH
+
+```javascript
+// Code 2.5-1: Blocks and Scope
+
+// Assign xInt, yInt variables in the outer-most scope
+let xInt = 96, yInt = 33;
+
+// OUTER_LOOP is a label for the `for` block
+// The `xInt` loop variable is re-scoped within this block
+OUTER_LOOP: for ( let xInt = 0; xInt < 10; xInt++ ) {
+  // INNTER_LOOP is a label for the `for` block
+  // The `yInt` loop variable is re-scoped within this block
+  INNER_LOOP: for ( let yInt = 5; yInt > 0; yInt-- ) {
+    console.log( `(xInt, yInt) is (${x}, ${y})` );
+    if ( xInt === 1 && yInt === 3 ) {
+      console.log( 'This block executes when a specific condition is met.' );
+      console.log( 'This statement is in the same block.' );
+    }
+  }
+}
+
+// xInt and yInt revert to outer-most scope for this functional block
+function printXyFn () {
+  console.log( `(xInt, yInt) is (${xInt}, ${yInt})` );
+}
+printXyFn(); // Prints (96,33)
+
+xInt=0;
+printXyFn(); // Prints (0,33)
+```
+
+### 2.6 Control Structures
+Control Structures are compound statements that govern the flow of the program,
+deciding whether, when, or how many times other statements will run. Examples
+include `if-else`, `switch`, `for`, or `while` blocks.
+
+### 2.7 Directives
+Directives are rules or settings that are parsed before the code is run. This
+includes pragmas like `use strict` used to enforce stricter rules, or the ES6
+`import` statement. It also includes many CLI switches that may be set on Node.js.
+
+Node.js `require` statement are not directives because they are evaluated at run
+time and can be called inside control structures.
+
+## 3. File Setup {#3-filesetup}
+### 3.1 Example App {#3-1-filesetup-example}
 Many of the concepts discussed below are provided in the example app found in
 `package-main/usr/lib/kfocus/bin/kfocus-example-app`.
 
-### 2.2 File Extensions {#2-2-filesetup-extensions}
+### 3.2 File Extensions {#3-2-filesetup-extensions}
 + When used as a user-invoked executable, prefer no extension.
 + When used as a Bash source, prefer the `.bash` extension.
 + The extensions `.source` and `.sh` are deprecated.
 
-### 2.3 File Headers {#2-3-filesetup-headers}
-When creating a new Bash script, use the following header at the top.
-We wrap the header in a `_echoHelpFn` function so it can easily be
-reused in a `<script-name> -h` call.
+### 3.3 File Headers {#3-3-filesetup-headers}
+When creating a new Bash script, use the following header at the top. We wrap
+the header in a `_echoHelpFn` function so it can easily be reused in a
+`<script-name> -h` call.
 
 ```bash
 #!/bin/bash
@@ -74,12 +200,11 @@ EOS
 ## . END _echoHelpFn }
 ```
 
-### 2.4 File Structure {#2-4-filesetup-structure}
+### 3.4 File Structure {#3-4-filesetup-structure}
 Most shell apps should have the following structure to facilitate test
 development and provide consistency. We use `set -u;` to throw errors on
-undefined variables. We DO NOT use `set -e` to exit on errors, however.
-Test or trap errors instead. See `kfocus-example-app` as a more complete
-example.
+undefined variables. We DO NOT use `set -e` to exit on errors, however. Test or
+trap errors instead. See `kfocus-example-app` as a more complete example.
 
 ```bash
 #!/bin/bash
@@ -121,15 +246,15 @@ fi
 ## . END Run main if script is not sourced }
 ```
 
-When in doubt, terminate commands with a semicolon.
+Terminate all statements with a semicolon statements with a semicolon.
 
-### 2.5 Common Routines {#2-5-filesetup-common}
-We have created common routines found in `lib/common.2.source`. Please use
-these as illustrated in the example app. Following existing conventions makes
-it far easier to build solutions and create tests. All common symbols use the
-`_cm2` prefix to assist in readability.
+### 3.5 Common Routines {#3-5-filesetup-common}
+We have created common routines found in `lib/common.2.source`. Please use these
+as illustrated in the example app. Following existing conventions makes it far
+easier to build solutions and create tests. All common symbols use the `_cm2`
+prefix to assist in readability.
 
-### 2.6 Strategies {#2-6-filesetup-strategies}
+### 3.6 Strategies {#3-6-filesetup-strategies}
 For more complex scenarios (large subsystems, for instance), the following
 strategies should be kept in mind:
 
@@ -149,7 +274,7 @@ strategies should be kept in mind:
   stacks, one for success and one to roll back changes on failure. The example
   app shows how to apply this.
 
-## 3. Output, Exit, and Return Values {#3-output}
+## 4. Output, Exit, and Return Values {#4-output}
 + All string values intended for machine consumption should be sent to
   `STDOUT`.
 + All error messages and warnings should go to `STDERR`.
@@ -167,8 +292,8 @@ strategies should be kept in mind:
   + `128+N` Terminated by signal N
   + `255` Exit code out of range
 
-## 4. Syntax {#4-syntax}
-### 4.1 Spaces {#4-1-syntax-spaces}
+## 5. Syntax {#5-syntax}
+### 5.1 Spaces {#5-1-syntax-spaces}
 + Indent lines two spaces per level. Do not use tabs.
 + Prefer to terminate all commands with semicolons to avoid confusion.
 + Limit line width to 80 characters.
@@ -178,7 +303,7 @@ strategies should be kept in mind:
 + Remove any trailing spaces.
 + Do not use more than 2 consecutive blank lines between sections.
 
-### 4.2 Variable Declaration and Assignment {#4-2-syntax-vars}
+### 5.2 Variable Declaration and Assignment {#5-2-syntax-vars}
 + Declare all function-scope variables at the top of a function using a single
   `declare` statement.
 + Do not combine declaration and assignment. Instead, assign an initial value
@@ -188,7 +313,19 @@ strategies should be kept in mind:
 + Use `ALL_UPPER_CASE` names for exported global variables.
 + Use `_camelCase` for file-scope (**file**) variables.
 + Use `_snake_case` for function-scope (**func**) variables.
-+ Use duck typing to avoid confusion as shown in the table below:
++ Limit the context of a variable from 0 to 2 levels:
+  + Level 0: No context; use for scratch variables like `_msg`.
+  + Level 1: Typical context, describing what a variable contains like
+    `_user_msg`.
+  + Level 2: Use to describe important closure context such as that provided
+    by a loop or function, e.g. `_loop1_user_msg`.
+  + Level 3+: Avoid three or more levels of context except in extreme cases.
++ The atoms of the a name should be nouns and, rarely, adjectives or adverbs.
++  Avoid verbs and plural nouns. For example, instead of `watches`, use
+   `watch_count` or `watch_idx` or `watch_list`, all of which are far more
+   descriptive and useful.
++ The final atom of a variable should indicate the intended variable type, as
+  described in the table below:
 
 | Type    | Scope | Indicator | Example        | Indicator meaning |
 |---------|-------|-----------|----------------|-------------------|
@@ -228,13 +365,14 @@ strategies should be kept in mind:
 | "       | file  | `Map`     | `_lookupMap`   |                   |
 | "       | "     | `Matrix`  | `_partMatrix`  |                   |
 
-### 4.3 Function Declaration {#4-3-syntax-functions}
+### 5.3 Function Declaration {#5-3-syntax-functions}
 Please use the template below for function declarations. Functions are usually
-file-scoped, and therefore should usually be named like `_<verb><Noun>Fn`,
-with the `Fn` suffix identifying the symbol as a function. The matched
-braces make it easy to quickly move the cursor to the beginning or end of
-the function with many editors. The function declaration has a space between
-the name and `()` to differentiate it from a function call.
+file-scoped, and therefore should usually be named like
+`_<verb><Adjective><Noun>Fn`, with the `Fn` suffix identifying the symbol as a
+function. The Adjective is optional. The matched braces make it easy to quickly
+move the cursor to the beginning or end of the function with many editors. The
+function declaration has a space between the name and `()` to differentiate it
+from a function call.
 
 ```bash
 ## BEGIN _verbNounFn {
@@ -253,15 +391,16 @@ _verbNounFn () {
 ## . END _verbNounFn }
 ```
 
-## 5. Comments {#5-comments}
-### 5.1 Single-Line Comments {#5-1-comments-single}
+## 6. Comments {#6-comments}
+### 6.1 Single-Line Comments {#6-1-comments-single}
 + Write and annotate your code in paragraphs.
 + Place comments immediately before the code block they describe.
 + Avoid noise and let the variable names and code speak for themselves.
 + Construct comments using verb-noun structure. Prefer to use present-tense,
-  imperative verbs.
-+ Avoid per-line comments or those placed at the end of lines except in the
-  rare case where emphasizing unusual behavior is important.
+  imperative verbs as used in Git logs. For example, use 'Run' instead 'runs' or
+  'running...'. Use 'get' instead 'getting' or 'will get' or 'gets'.
++ Avoid per-line comments or those placed at the end of lines except in the rare
+  case where emphasizing unusual behavior is important.
 + Capitalize the first letter of each comment.
 + If the comment is a single sentence, do not end it with a period.
 
@@ -282,7 +421,7 @@ else
 fi
 ```
 
-### 5.2 Multi-Line Comments {#5-2-comments-multi}
+### 6.2 Multi-Line Comments {#6-2-comments-multi}
 + If the comment is multi-sentence, put a period at the end of each.
 + Indent the lines after the first by 2 spaces.
 + A single blank comment line is encouraged to aid readability.
@@ -300,7 +439,7 @@ if _user_id="$(id -u)"; then
 fi
 ```
 
-### 5.3 TODO Comments {#5-3-comments-todo}
+### 6.3 TODO Comments {#6-3-comments-todo}
 ```bash
 ## TODO <date> <user> <loglevel>: <comment>
 
@@ -321,14 +460,13 @@ Use syslog values for `<loglevel>`. Meanings are shown below:
 | 6 | info   | Normal condition confirmations                 |
 | 7 | debug  | Verbose debugging confirmations                |
 
-### 5.4 Block Comments {#5-4-comments-block}
+### 6.4 Block Comments {#6-4-comments-block}
 + Use block comments for large groups where it is useful to know the beginning
   and end of a grouping of code.
 + Examples include functions, loops, and long paragraphs.
-+ Section [4.3 Function Declaration](#4-3-syntax-functions) shows a
-  file-scoped block.
-+ The example below shows how to write file- and function-scoped block
-  comments:
++ Section [4.3 Function Declaration](#4-3-syntax-functions) shows a file-scoped
+  block.
++ The example below shows how to write file- and function-scoped block comments:
 
 ```bash
 ## BEGIN _mySelfFn {
