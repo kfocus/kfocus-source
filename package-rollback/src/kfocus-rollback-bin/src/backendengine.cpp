@@ -57,7 +57,7 @@ QMap<QString, QString> *BackendEngine::bootFsInfo() {
 }
 
 void BackendEngine::setBootFsInfo(QMap<QString, QString> *val) {
-    m_mainFsInfo = val;
+    m_bootFsInfo = val;
 }
 
 bool BackendEngine::inhibitClose() {
@@ -237,6 +237,7 @@ void BackendEngine::refreshSystemData(bool calcSize) {
                 m_snapshotIdList = execEngine->stdout().split(QStringLiteral("\n"), Qt::SkipEmptyParts);
                 if (m_snapshotIdList.count() == 0) {
                     loadGlobalInfo();
+                    execEngine->deleteLater();
                 } else {
                     m_snapshotIdIdx = 0;
                     connect(execEngine, &ShellEngine::appExited, this, &BackendEngine::onSystemDataReady);
@@ -271,64 +272,63 @@ void BackendEngine::onSystemDataReady() {
     // Get raw data from the ShellEngine
     QString snapshotItem = m_snapshotIdList.at(m_snapshotIdIdx);
     QStringList snapshotMetadataList = execEngine->stdout().split(QStringLiteral("\n"));
-    if (snapshotMetadataList.count() < 6 || snapshotMetadataList.at(0) == QStringLiteral("Invalid mode specified.")) {
-        qWarning() << QStringLiteral("Snapshot metadata unsupported - incompatible BTRFS status hit?");
-        return;
-    }
+    if (snapshotMetadataList.count() >= 6) {
+        QString metaSnapshotName = snapshotMetadataList.at(0);
+        QString metaSnapshotDesc = snapshotMetadataList.at(1);
+        QString metaSnapshotPinned = snapshotMetadataList.at(2);
+        QString metaSnapshotReason = snapshotMetadataList.at(3);
+        QString metaMainSnapshotSize = snapshotMetadataList.at(4);
+        QString metaBootSnapshotSize = snapshotMetadataList.at(5);
 
-    QString metaSnapshotName = snapshotMetadataList.at(0);
-    QString metaSnapshotDesc = snapshotMetadataList.at(1);
-    QString metaSnapshotPinned = snapshotMetadataList.at(2);
-    QString metaSnapshotReason = snapshotMetadataList.at(3);
-    QString metaMainSnapshotSize = snapshotMetadataList.at(4);
-    QString metaBootSnapshotSize = snapshotMetadataList.at(5);
+        // Parse trivial snapshot info
+        QString snapshotReason = metaSnapshotReason.trimmed();
+        QString snapshotName = QString::fromUtf8(QByteArray::fromBase64(metaSnapshotName.toUtf8()));
+        if (snapshotName.isEmpty()) {
+            snapshotName = snapshotReason;
+        }
+        QString snapshotDesc = QString::fromUtf8(QByteArray::fromBase64(metaSnapshotDesc.toUtf8()));
+        QString snapshotPinned = metaSnapshotPinned == QStringLiteral("y") ? QStringLiteral("true") : QStringLiteral("false");
+        QString snapshotStateDir = QStringLiteral("/btrfs_main/@kfocus-rollback-snapshots/") + snapshotItem;
+        QString snapshotId = snapshotItem;
 
-    // Parse trivial snapshot info
-    QString snapshotReason = metaSnapshotReason.trimmed();
-    QString snapshotName = QString::fromUtf8(QByteArray::fromBase64(metaSnapshotName.toUtf8()));
-    if (snapshotName.isEmpty()) {
-        snapshotName = snapshotReason;
-    }
-    QString snapshotDesc = QString::fromUtf8(QByteArray::fromBase64(metaSnapshotDesc.toUtf8()));
-    QString snapshotPinned = metaSnapshotPinned == QStringLiteral("y") ? QStringLiteral("true") : QStringLiteral("false");
-    QString snapshotStateDir = QStringLiteral("/btrfs_main/@kfocus-rollback-snapshots/") + snapshotItem;
-    QString snapshotId = snapshotItem;
+        // Parse snapshot size
+        quint64 mainSnapshotIntSize = metaMainSnapshotSize.toULongLong();
+        quint64 bootSnapshotIntSize = metaBootSnapshotSize.toULongLong();
+        QString mainSnapshotSize;
+        QString bootSnapshotSize;
+        if (metaMainSnapshotSize == QStringLiteral("")) {
+            mainSnapshotSize = QStringLiteral("");
+        } else {
+            mainSnapshotSize = bytesToGib(mainSnapshotIntSize, true);
+        }
+        if (metaBootSnapshotSize == QStringLiteral("")) {
+            bootSnapshotSize = QStringLiteral("");
+        } else {
+            bootSnapshotSize = bytesToGib(bootSnapshotIntSize, true);
+        }
 
-    // Parse snapshot size
-    quint64 mainSnapshotIntSize = metaMainSnapshotSize.toULongLong();
-    quint64 bootSnapshotIntSize = metaBootSnapshotSize.toULongLong();
-    QString mainSnapshotSize;
-    QString bootSnapshotSize;
-    if (metaMainSnapshotSize == QStringLiteral("")) {
-        mainSnapshotSize = QStringLiteral("");
+        // Parse snapshot date (this mangles the snapshotItem string so we have to do it last)
+        QDateTime snapshotTs = QDateTime::fromSecsSinceEpoch(snapshotItem.remove(0, 1).toULong());
+        QString snapshotDate = snapshotTs.toString(Qt::ISODate).split(QStringLiteral("T")).at(0);
+        snapshotDate += QStringLiteral(" ") + snapshotTs.toString(Qt::ISODate).split(QStringLiteral("T")).at(1).split(QStringLiteral("-")).at(0).left(5);
+        QString snapshotDayOfWeek = snapshotTs.toString(QStringLiteral("dddd"));
+
+        // Load parsed data into the snapshot list
+        m_snapshotList->append(QMap<QString, QString>({
+            { QStringLiteral("reason"), snapshotReason },
+            { QStringLiteral("name"), snapshotName },
+            { QStringLiteral("description"), snapshotDesc },
+            { QStringLiteral("pinned"), snapshotPinned },
+            { QStringLiteral("stateDir"), snapshotStateDir },
+            { QStringLiteral("id"), snapshotId },
+            { QStringLiteral("mainSize"), mainSnapshotSize },
+            { QStringLiteral("bootSize"), bootSnapshotSize},
+            { QStringLiteral("date"), snapshotDate },
+            { QStringLiteral("dayofweek"), snapshotDayOfWeek }
+        }));
     } else {
-        mainSnapshotSize = bytesToGib(mainSnapshotIntSize, true);
+      qWarning() << QString("Snapshot metadata missing for %1!").arg(snapshotItem);
     }
-    if (metaBootSnapshotSize == QStringLiteral("")) {
-        bootSnapshotSize = QStringLiteral("");
-    } else {
-        bootSnapshotSize = bytesToGib(bootSnapshotIntSize, true);
-    }
-
-    // Parse snapshot date (this mangles the snapshotItem string so we have to do it last)
-    QDateTime snapshotTs = QDateTime::fromSecsSinceEpoch(snapshotItem.remove(0, 1).toULong());
-    QString snapshotDate = snapshotTs.toString(Qt::ISODate).split(QStringLiteral("T")).at(0);
-    snapshotDate += QStringLiteral(" ") + snapshotTs.toString(Qt::ISODate).split(QStringLiteral("T")).at(1).split(QStringLiteral("-")).at(0).left(5);
-    QString snapshotDayOfWeek = snapshotTs.toString(QStringLiteral("dddd"));
-
-    // Load parsed data into the snapshot list
-    m_snapshotList->append(QMap<QString, QString>({
-        { QStringLiteral("reason"), snapshotReason },
-        { QStringLiteral("name"), snapshotName },
-        { QStringLiteral("description"), snapshotDesc },
-        { QStringLiteral("pinned"), snapshotPinned },
-        { QStringLiteral("stateDir"), snapshotStateDir },
-        { QStringLiteral("id"), snapshotId },
-        { QStringLiteral("mainSize"), mainSnapshotSize },
-        { QStringLiteral("bootSize"), bootSnapshotSize},
-        { QStringLiteral("date"), snapshotDate },
-        { QStringLiteral("dayofweek"), snapshotDayOfWeek }
-    }));
 
     // Loop if necessary, otherwise get global disk info
     m_snapshotIdIdx++;
@@ -423,7 +423,6 @@ void BackendEngine::loadGlobalInfo() {
                 { QStringLiteral("unalloc"), QString::number(btrfsBootUnalloc, 'f', 1) + QStringLiteral("%") }
             }));
 
-            execEngine->deleteLater();
             m_snapshotSizeInfoPresent = m_calcSize;
             Q_EMIT snapshotSizeInfoPresentChanged();
 
@@ -434,6 +433,8 @@ void BackendEngine::loadGlobalInfo() {
                 Q_EMIT bulkDataListChanged();
                 m_bulkDataChecked = true;
             }
+
+            execEngine->deleteLater();
 
             Q_EMIT systemDataLoaded();
             m_updateInProgress = false;

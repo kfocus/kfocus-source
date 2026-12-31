@@ -309,7 +309,8 @@ static int frag_report(const char *filename)
   /* target is 100 extents per gibibyte */
   targetfrag = ((fileinfo.st_size / (1024 * 1024 * 1024)) * 100) + 100;
 
-  printf("%ld|%d|%ld|%s\n", num_extents - targetfrag, num_extents, targetfrag, filename);
+  printf("%ld|%d|%ld|%s", num_extents - targetfrag, num_extents, targetfrag, filename);
+  putchar('\0');
 out_close:
   close(fd);
 
@@ -372,7 +373,7 @@ int main(int argc, char**argv)
   while (infolistloc < infolistlen) {
     struct stat statdat;
     char *currentstr;
-    
+
     currentstr = infolist[infolistloc];
     ++infolistloc;
     if (0 != lstat(currentstr, &statdat)) {
@@ -449,5 +450,6 @@ int main(int argc, char**argv)
     }
   }
 
+  fflush(stdout);
   return -rc;
 }
